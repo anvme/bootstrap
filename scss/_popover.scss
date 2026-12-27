@@ -124,7 +124,7 @@ $popover-tokens: defaults(
       }
 
       &::before {
-        bottom: 0;
+        top: 0;
         border-block-start-color: var(--popover-arrow-border);
 
         @include forced-colors() {
@@ -133,7 +133,7 @@ $popover-tokens: defaults(
       }
 
       &::after {
-        bottom: var(--popover-border-width);
+        top: calc(-1 * var(--popover-border-width));
         border-block-start-color: var(--popover-bg);
       }
     }
@@ -151,7 +151,7 @@ $popover-tokens: defaults(
       }
 
       &::before {
-        left: 0;
+        right: 0;
         border-inline-end-color: var(--popover-arrow-border);
 
         @include forced-colors() {
@@ -160,7 +160,7 @@ $popover-tokens: defaults(
       }
 
       &::after {
-        left: var(--popover-border-width);
+        right: calc(-1 * var(--popover-border-width));
         border-inline-end-color: var(--popover-bg);
       }
     }
@@ -176,7 +176,7 @@ $popover-tokens: defaults(
       }
 
       &::before {
-        top: 0;
+        bottom: 0;
         border-block-end-color: var(--popover-arrow-border);
 
         @include forced-colors() {
@@ -185,7 +185,7 @@ $popover-tokens: defaults(
       }
 
       &::after {
-        top: var(--popover-border-width);
+        bottom: calc(-1 * var(--popover-border-width));
         border-block-end-color: var(--popover-bg);
       }
 
@@ -221,7 +221,7 @@ $popover-tokens: defaults(
       }
 
       &::before {
-        right: 0;
+        left: 0;
         border-inline-start-color: var(--popover-arrow-border);
 
         @include forced-colors() {
@@ -230,7 +230,7 @@ $popover-tokens: defaults(
       }
 
       &::after {
-        right: var(--popover-border-width);
+        left: calc(-1 * var(--popover-border-width));
         border-inline-start-color: var(--popover-bg);
       }
     }
