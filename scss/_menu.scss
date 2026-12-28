@@ -361,7 +361,7 @@ $menu-tokens: defaults(
 
   @include stacked-menu(".menu[data-bs-menu-stacked]");
 
-  @media (width < #{map.get($breakpoints, sm)}) {
+  @media (width < #{map.get($breakpoints, sm) or 576px}) {
     // Keep the menu in the drawer body's scroll area.
     :where(.drawer-body) .menu:has(> .submenu) {
       position: static !important; // stylelint-disable-line declaration-no-important -- Override the inline position.

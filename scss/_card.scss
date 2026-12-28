@@ -1,3 +1,4 @@
+@use "sass:map";
 @use "config" as *;
 @use "functions" as *;
 @use "mixins/border-radius" as *;
@@ -279,7 +280,7 @@ $card-tokens: defaults(
       margin-bottom: var(--card-group-margin);
     }
 
-    @include container-breakpoint-up(sm) {
+    @include container-breakpoint-up(sm, $breakpoints: map.merge((sm: 576px), $breakpoints)) {
       display: flex;
       flex-flow: row wrap;
       // The child selector allows nested `.card` within `.card-group`
