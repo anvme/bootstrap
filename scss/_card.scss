@@ -239,6 +239,13 @@ $card-tokens: defaults(
       min-width: 0;
     }
 
+    // Leave at least half of the row to the body next to a large image, and crop
+    // the image instead of distorting it when the body is taller.
+    > :is(.card-img-start, .card-img-end) {
+      max-width: 50%;
+      object-fit: cover;
+    }
+
     > :is(.card-img-start, .card-img-end, .card-body, .list-group) {
       + :is(.card-body, .card-img-end, .list-group) {
         border-block-start: 0;
