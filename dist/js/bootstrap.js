@@ -130,14 +130,13 @@ function bootstrapHandler(element, fn, handlerTypeEvent) {
 function bootstrapDelegationHandler(element, selector, fn, handlerTypeEvent) {
 	const isCustomMouseEvent = handlerTypeEvent in customEvents;
 	return function handler(event) {
-		const domElements = element.querySelectorAll(selector);
-		for (let { target } = event; target && target !== this; target = target.parentNode) for (const domElement of domElements) {
-			if (domElement !== target) continue;
-			const bootstrapEvent = hydrateObj(event, { delegateTarget: target });
-			if (isCustomMouseEvent && isMouseEventWithinTarget(bootstrapEvent)) return;
-			if (handler.oneOff) EventHandler.off(element, handlerTypeEvent, selector, fn);
-			return fn.apply(target, [bootstrapEvent]);
-		}
+		const origin = event.target;
+		const target = (origin.nodeType === Node.ELEMENT_NODE ? origin : origin.parentElement)?.closest(selector);
+		if (!target || target === element || !element.contains(target)) return;
+		const bootstrapEvent = hydrateObj(event, { delegateTarget: target });
+		if (isCustomMouseEvent && isMouseEventWithinTarget(bootstrapEvent)) return;
+		if (handler.oneOff) EventHandler.off(element, handlerTypeEvent, selector, fn);
+		return fn.apply(target, [bootstrapEvent]);
 	};
 }
 function findHandler(events, callable, handlerTypeEvent, delegationSelector = null) {
@@ -371,6 +370,13 @@ const noop = () => {};
 const isRTL = () => document.documentElement.dir === "rtl";
 const execute = (possibleCallback, args = [], defaultValue = possibleCallback) => {
 	return typeof possibleCallback === "function" ? possibleCallback.call(...args) : defaultValue;
+};
+const callSafely = (callback) => {
+	try {
+		callback();
+	} catch (error) {
+		reportError(error);
+	}
 };
 const executeAfterTransition = (callback, transitionElement, waitForTransition = true) => {
 	if (!waitForTransition) {
@@ -623,7 +629,7 @@ const eventAction = (onEvent, stringSelector, callback) => {
 };
 const onDocumentReady = (eventName, callback) => {
 	EventHandler.on(document, eventName, callback);
-	if (document.readyState !== "loading") callback();
+	if (document.readyState !== "loading") callSafely(callback);
 };
 //#endregion
 //#region js/src/alert.ts
@@ -1121,15 +1127,17 @@ var Carousel = class extends BaseComponent {
 	_scheduleAutoplay(index = this._activeIndex) {
 		const interval = this._itemInterval(index);
 		this._element.style.setProperty(PROPERTY_INTERVAL, `${interval}ms`);
-		this._interval = setTimeout(() => {
+		const timer = setTimeout(() => {
 			const upcoming = this._upcomingIndex();
 			this.nextWhenVisible();
+			if (this._interval !== timer) return;
 			if (upcoming === null) {
 				this.pause();
 				return;
 			}
 			this._scheduleAutoplay(upcoming);
 		}, interval);
+		this._interval = timer;
 	}
 	_upcomingIndex() {
 		return this._normalizeIndex(this._navIndex() + 1, this._getItems().length);
@@ -1252,7 +1260,7 @@ const enableHashTarget = (namespace, handler) => {
 	};
 	EventHandler.on(window, `load${namespace}`, onHash);
 	EventHandler.on(window, `hashchange${namespace}`, onHash);
-	if (document.readyState === "complete") onHash();
+	if (document.readyState === "complete") callSafely(onHash);
 };
 //#endregion
 //#region js/src/collapse.ts
@@ -3770,7 +3778,6 @@ var Datepicker = class extends BaseComponent {
 		if (hadFocus) this._focusCalendarDate();
 	}
 	_syncPopupState(self) {
-		this._normalizeRangeDates(self);
 		const popup = self.context.mainElement;
 		if (!this._isInline) {
 			popup.dataset.vcInput = "";
@@ -4086,9 +4093,6 @@ var Datepicker = class extends BaseComponent {
 		if (this._config.dateMax) calendarOptions.dateMax = this._config.dateMax;
 		return calendarOptions;
 	}
-	_normalizeRangeDates(self) {
-		if (this._config.selectionMode === "multiple-ranged" && self.context.selectedDates.length && !self.context.selectedDates[0]) self.context.selectedDates.length = 0;
-	}
 	_cancelPendingRange() {
 		if (!this._pendingRange || !this._calendar) return;
 		this._pendingRange = false;
@@ -4099,7 +4103,6 @@ var Datepicker = class extends BaseComponent {
 		this._syncDisplay(this._rangeDates);
 	}
 	_handleDateClick(self, event) {
-		this._normalizeRangeDates(self);
 		const selectedDates = [...self.context.selectedDates];
 		if (this._config.selectionMode === "multiple-ranged") {
 			if (selectedDates.length === 1) {

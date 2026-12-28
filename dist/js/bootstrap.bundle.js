@@ -128,14 +128,13 @@ function bootstrapHandler(element, fn, handlerTypeEvent) {
 function bootstrapDelegationHandler(element, selector, fn, handlerTypeEvent) {
 	const isCustomMouseEvent = handlerTypeEvent in customEvents;
 	return function handler(event) {
-		const domElements = element.querySelectorAll(selector);
-		for (let { target } = event; target && target !== this; target = target.parentNode) for (const domElement of domElements) {
-			if (domElement !== target) continue;
-			const bootstrapEvent = hydrateObj(event, { delegateTarget: target });
-			if (isCustomMouseEvent && isMouseEventWithinTarget(bootstrapEvent)) return;
-			if (handler.oneOff) EventHandler.off(element, handlerTypeEvent, selector, fn);
-			return fn.apply(target, [bootstrapEvent]);
-		}
+		const origin = event.target;
+		const target = (origin.nodeType === Node.ELEMENT_NODE ? origin : origin.parentElement)?.closest(selector);
+		if (!target || target === element || !element.contains(target)) return;
+		const bootstrapEvent = hydrateObj(event, { delegateTarget: target });
+		if (isCustomMouseEvent && isMouseEventWithinTarget(bootstrapEvent)) return;
+		if (handler.oneOff) EventHandler.off(element, handlerTypeEvent, selector, fn);
+		return fn.apply(target, [bootstrapEvent]);
 	};
 }
 function findHandler(events, callable, handlerTypeEvent, delegationSelector = null) {
@@ -369,6 +368,13 @@ const noop = () => {};
 const isRTL$1 = () => document.documentElement.dir === "rtl";
 const execute = (possibleCallback, args = [], defaultValue = possibleCallback) => {
 	return typeof possibleCallback === "function" ? possibleCallback.call(...args) : defaultValue;
+};
+const callSafely = (callback) => {
+	try {
+		callback();
+	} catch (error) {
+		reportError(error);
+	}
 };
 const executeAfterTransition = (callback, transitionElement, waitForTransition = true) => {
 	if (!waitForTransition) {
@@ -621,7 +627,7 @@ const eventAction = (onEvent, stringSelector, callback) => {
 };
 const onDocumentReady = (eventName, callback) => {
 	EventHandler.on(document, eventName, callback);
-	if (document.readyState !== "loading") callback();
+	if (document.readyState !== "loading") callSafely(callback);
 };
 //#endregion
 //#region js/src/alert.ts
@@ -1119,15 +1125,17 @@ var Carousel = class extends BaseComponent {
 	_scheduleAutoplay(index = this._activeIndex) {
 		const interval = this._itemInterval(index);
 		this._element.style.setProperty(PROPERTY_INTERVAL, `${interval}ms`);
-		this._interval = setTimeout(() => {
+		const timer = setTimeout(() => {
 			const upcoming = this._upcomingIndex();
 			this.nextWhenVisible();
+			if (this._interval !== timer) return;
 			if (upcoming === null) {
 				this.pause();
 				return;
 			}
 			this._scheduleAutoplay(upcoming);
 		}, interval);
+		this._interval = timer;
 	}
 	_upcomingIndex() {
 		return this._normalizeIndex(this._navIndex() + 1, this._getItems().length);
@@ -1250,7 +1258,7 @@ const enableHashTarget = (namespace, handler) => {
 	};
 	EventHandler.on(window, `load${namespace}`, onHash);
 	EventHandler.on(window, `hashchange${namespace}`, onHash);
-	if (document.readyState === "complete") onHash();
+	if (document.readyState === "complete") callSafely(onHash);
 };
 //#endregion
 //#region js/src/collapse.ts
@@ -4478,27 +4486,28 @@ onDocumentReady("DOMContentLoaded", () => {
 });
 //#endregion
 //#region node_modules/vanilla-calendar-pro/index.mjs
-/*! name: vanilla-calendar-pro v3.4.0 | url: https://github.com/uvarov-frontend/vanilla-calendar-pro */
+/*! name: vanilla-calendar-pro v3.4.3 | url: https://github.com/uvarov-frontend/vanilla-calendar-pro */
 var e = (e) => /* @__PURE__ */ new Date(`${e}T00:00:00`);
 var t = (e) => `${e.getFullYear()}-${String(e.getMonth() + 1).padStart(2, "0")}-${String(e.getDate()).padStart(2, "0")}`;
-var n = (n, a) => n.reduce((n, l) => {
-	if (l instanceof Date || "number" == typeof l) {
-		let e = l instanceof Date ? l : new Date(l);
-		n.push(t(e));
-	} else l.match(/^(\d{4}-\d{2}-\d{2})$/g) ? n.push(l) : l.replace(/(\d{4}-\d{2}-\d{2}).*?(\d{4}-\d{2}-\d{2})/g, (l, o, r) => {
-		var i;
-		let s = `${o}:${r}`, c = a ? a.start.getTime() : -Infinity, d = null == a || null == (i = a.cursors) ? void 0 : i.get(s), u = void 0 !== d && d <= c ? new Date(d) : e(o), m = e(r).setHours(23, 59, 59, 999);
-		if (a) {
-			if (m < c) return l;
-			m = Math.min(m, new Date(a.end).setHours(23, 59, 59, 999));
+var n = (e) => new Date(e.getFullYear(), e.getMonth(), e.getDate() + 1).getTime() - 1;
+var a = (a, l) => a.reduce((a, o) => {
+	if (o instanceof Date || "number" == typeof o) {
+		let e = o instanceof Date ? o : new Date(o);
+		a.push(t(e));
+	} else o.match(/^(\d{4}-\d{2}-\d{2})$/g) ? a.push(o) : o.replace(/(\d{4}-\d{2}-\d{2}).*?(\d{4}-\d{2}-\d{2})/g, (o, r, i) => {
+		var s;
+		let c = `${r}:${i}`, d = l ? l.start.getTime() : -Infinity, u = null == l || null == (s = l.cursors) ? void 0 : s.get(c), m = void 0 !== u && u <= d ? new Date(u) : e(r), p = n(e(i));
+		if (l) {
+			if (p < d) return o;
+			p = Math.min(p, n(l.end));
 		}
-		let p = !1;
-		for (let e = u.getTime(); e <= m; e = u.setDate(u.getDate() + 1)) (!a || e >= c) && (null != a && a.cursors && !p && (a.cursors.set(s, e), p = !0), n.push(t(u)));
-		return l;
+		let h = !1;
+		for (let e = m.getTime(); e <= p; e = m.setDate(m.getDate() + 1)) (!l || e >= d) && (null != l && l.cursors && !h && (l.cursors.set(c, e), h = !0), a.push(t(m)));
+		return o;
 	});
-	return n;
+	return a;
 }, []);
-var a = (e, t) => {
+var l = (e, t) => {
 	if (t && t.values.length === e.length) {
 		let n = 0;
 		for (; n < e.length && t.values[n] === e[n];) n++;
@@ -4509,51 +4518,51 @@ var a = (e, t) => {
 		set: new Set(e)
 	};
 };
-var l = /* @__PURE__ */ new WeakMap();
-var o = (e) => {
+var o = /* @__PURE__ */ new WeakMap();
+var r = (e) => {
 	var t;
-	let o = null != (t = e.selectedHolidays) && t[0] ? e.selectedHolidays : [], r = JSON.stringify(o.map((e) => e instanceof Date ? e.getTime() : e)), i = l.get(e);
-	l.set(e, {
+	let n = null != (t = e.selectedHolidays) && t[0] ? e.selectedHolidays : [], r = JSON.stringify(n.map((e) => e instanceof Date ? e.getTime() : e)), i = o.get(e);
+	o.set(e, {
 		holidayKey: r,
-		holidays: (null == i ? void 0 : i.holidayKey) === r ? i.holidays : new Set(n(o)),
-		selected: a(e.context.selectedDates, null == i ? void 0 : i.selected),
-		disabled: a(e.context.disableDates, null == i ? void 0 : i.disabled),
-		enabled: a(e.context.enableDates, null == i ? void 0 : i.enabled),
+		holidays: (null == i ? void 0 : i.holidayKey) === r ? i.holidays : new Set(a(n)),
+		selected: l(e.context.selectedDates, null == i ? void 0 : i.selected),
+		disabled: l(e.context.disableDates, null == i ? void 0 : i.disabled),
+		enabled: l(e.context.enableDates, null == i ? void 0 : i.enabled),
 		min: Date.parse(`${e.context.displayDateMin}T00:00:00`),
 		max: Date.parse(`${e.context.displayDateMax}T00:00:00`),
 		first: Date.parse(`${e.context.selectedDates[0]}T00:00:00`),
 		last: Date.parse(`${e.context.selectedDates[e.context.selectedDates.length - 1]}T00:00:00`)
 	});
 };
-var r = (e) => l.get(e);
-var i = [
+var i = (e) => o.get(e);
+var s = [
 	"motion",
 	"time",
 	"annotations",
 	"weeks",
 	"months"
 ];
-var s = /* @__PURE__ */ new WeakMap();
-var c = {};
-var d = /* @__PURE__ */ Object.freeze([]);
-var u = (e) => {
+var c = /* @__PURE__ */ new WeakMap();
+var d = {};
+var u = /* @__PURE__ */ Object.freeze([]);
+var m = (e) => {
 	var t;
-	return null == (t = s.get(e)) ? c : t;
+	return null == (t = c.get(e)) ? d : t;
 };
-var m = (e, t = e) => {
+var p = (e, t = e) => {
 	if (t.extensions && t.extensions !== e.extensions && (new Set(t.extensions).size !== e.extensions.length || t.extensions.some((t) => !e.extensions.includes(t)))) throw Error("Calendar extensions are fixed at construction. Create a new Calendar to change them.");
-	let n = u(e), a = (e, t, a) => {
+	let n = m(e), a = (e, t, a) => {
 		if (e && !n[t]) throw Error(`The "${a}" option requires ${t}. Import { ${t} } from 'vanilla-calendar-pro' and add it to extensions: [${t}].`);
 	};
 	a(t.animation || t.enableSwipe, "motion", t.animation ? "animation" : "enableSwipe"), a(t.selectionTimeMode, "time", "selectionTimeMode"), a(t.popups && Object.keys(t.popups).length || t.onCreateDateRangeTooltip, "annotations", t.onCreateDateRangeTooltip ? "onCreateDateRangeTooltip" : "popups"), a("multiple" === t.type, "months", "type"), a("week" === t.type || t.enableCollapse || t.enableWeekNumbers || t.onClickWeekDay, "weeks", "week" === t.type ? "type" : t.enableCollapse ? "enableCollapse" : t.enableWeekNumbers ? "enableWeekNumbers" : "onClickWeekDay");
 };
-var p = (e, t, n) => {
+var h = (e, t, n) => {
 	var a;
-	return null == (a = u(e).annotations) ? void 0 : a.tooltip(e, t, n);
+	return null == (a = m(e).annotations) ? void 0 : a.tooltip(e, t, n);
 };
-var h = /* @__PURE__ */ new WeakMap();
-var v = (e) => {
-	let t = h.get(e);
+var v = /* @__PURE__ */ new WeakMap();
+var y = (e) => {
+	let t = v.get(e);
 	return t || (t = {
 		lastDateEl: null,
 		isHovering: !1,
@@ -4562,17 +4571,17 @@ var v = (e) => {
 		tooltipEl: null,
 		timeoutId: null,
 		frameId: null
-	}, h.set(e, t)), t;
+	}, v.set(e, t)), t;
 };
-var y = (e) => {
+var g = (e) => {
 	e.context.mainElement.querySelectorAll("[data-vc-date-hover]").forEach((e) => e.removeAttribute("data-vc-date-hover"));
 };
-var g = (e, t, n) => {
+var f = (e, t, n) => {
 	e.context[t] = n;
 };
-var f = (e, t) => void 0 === t || ("function" == typeof t ? t(e) : t);
-var x = (e) => f(e, e.enableDateToggle);
-var b = (e) => {
+var x = (e, t) => void 0 === t || ("function" == typeof t ? t(e) : t);
+var b = (e) => x(e, e.enableDateToggle);
+var D = (e) => {
 	if (e.length < 3 || e.includes(void 0)) return e.sort((e, t) => +new Date(e) - new Date(t));
 	let t = e.map((e) => ({
 		date: e,
@@ -4580,113 +4589,121 @@ var b = (e) => {
 	}));
 	return t.sort((e, t) => e.time - t.time), t.forEach((t, n) => e[n] = t.date), e;
 };
-var D = (e) => {
+var M = (e) => {
 	var t;
-	let n = h.get(e);
-	n && (null == (t = n.cleanup) || t.call(n), n.cleanup = void 0, null !== n.timeoutId && clearTimeout(n.timeoutId), null !== n.frameId && cancelAnimationFrame(n.frameId), n.lastDateEl = null, n.tooltipEl = null, n.timeoutId = null, n.frameId = null, h.delete(e));
+	let n = v.get(e);
+	n && (null == (t = n.cleanup) || t.call(n), n.cleanup = void 0, null !== n.timeoutId && clearTimeout(n.timeoutId), null !== n.frameId && cancelAnimationFrame(n.frameId), n.lastDateEl = null, n.tooltipEl = null, n.timeoutId = null, n.frameId = null, v.delete(e));
 };
-var M = (a, l, o = !0) => {
-	let r = v(a);
-	if (r.lastDateEl = l, y(a), !r.cleanup) {
-		let n = a.context.mainElement, l = ((n) => (a) => {
+var w = (n, l, o = !0) => {
+	let r = y(n);
+	if (r.lastDateEl = l, g(n), !r.cleanup) {
+		let a = n.context.mainElement, l = ((n) => (a) => {
 			if (!n.context.selectedDates[0] || 1 !== n.context.selectedDates.length && !n.onCreateDateRangeTooltip) return;
-			let l = v(n);
+			let l = y(n);
 			if (l.isHovering) return;
 			let o = a.target;
 			l.isHovering = !0, l.frameId = requestAnimationFrame(() => {
 				var a;
 				l.frameId = null, l.isHovering = !1, !n.context.isDestroyed && n.context.mainElement.contains(o) && (1 === n.context.selectedDates.length ? ((n, a) => {
 					var l;
-					let o = v(n);
+					let o = y(n);
 					if (n.context.mainElement.hasAttribute("data-vc-dragging") || !a || null == n || null == (l = n.context) || !l.selectedDates[0]) return;
-					if (!a.closest("[data-vc=\"dates\"]")) return o.lastDateEl = null, p(n, o.tooltipEl, null), void y(n);
+					if (!a.closest("[data-vc=\"dates\"]")) return o.lastDateEl = null, h(n, o.tooltipEl, null), void g(n);
 					let r = a.closest("[data-vc-date]");
 					if (!r || o.lastDateEl === r) return;
-					o.lastDateEl = r, p(n, o.tooltipEl, r), y(n);
-					let i = r.dataset.vcDate, s = e(n.context.selectedDates[0]), c = e(i), [d, u] = s < c ? [s, c] : [c, s], [m, h] = s < c ? [n.context.selectedDates[0], i] : [i, n.context.selectedDates[0]], g = new Set(n.context.disableDates), f = new Date(d);
-					for (; f <= u && g.has(t(f));) f.setDate(f.getDate() + 1);
+					o.lastDateEl = r, h(n, o.tooltipEl, r), g(n);
+					let i = r.dataset.vcDate, s = e(n.context.selectedDates[0]), c = e(i), [d, u] = s < c ? [s, c] : [c, s], [m, p] = s < c ? [n.context.selectedDates[0], i] : [i, n.context.selectedDates[0]], v = new Set(n.context.disableDates), f = new Date(d);
+					for (; f <= u && v.has(t(f));) f.setDate(f.getDate() + 1);
 					f <= u && n.context.mainElement.querySelectorAll("[data-vc-date]").forEach((t) => {
 						let n = t.dataset.vcDate;
-						if (n === m || n === h) t.dataset.vcDateHover = m === h ? "first-and-last" : n === m ? "first" : "last";
+						if (n === m || n === p) t.dataset.vcDateHover = m === p ? "first-and-last" : n === m ? "first" : "last";
 						else {
 							let a = e(n);
-							a >= d && a <= u && !g.has(n) && (t.dataset.vcDateHover = "");
+							a >= d && a <= u && !v.has(n) && (t.dataset.vcDateHover = "");
 						}
 					});
-				})(n, o) : n.context.selectedDates[0] && n.onCreateDateRangeTooltip && (null == (a = u(n).annotations) || a.hover(n, o)));
+				})(n, o) : n.context.selectedDates[0] && n.onCreateDateRangeTooltip && (null == (a = m(n).annotations) || a.hover(n, o)));
 			});
-		})(a), o = () => ((e) => {
-			let t = v(e);
+		})(n), o = () => ((e) => {
+			let t = y(e);
 			null !== t.timeoutId && clearTimeout(t.timeoutId), t.timeoutId = setTimeout(() => {
-				t.timeoutId = null, !e.context.isDestroyed && (t.lastDateEl = null, p(e, t.tooltipEl, null), y(e));
+				t.timeoutId = null, !e.context.isDestroyed && (t.lastDateEl = null, h(e, t.tooltipEl, null), g(e));
 			}, 50);
-		})(a), i = (e) => ((e, t) => {
+		})(n), i = (e) => ((e, t) => {
 			if ("Escape" !== t.key || 1 !== e.context.selectedDates.length) return;
-			let n = v(e);
-			n.lastDateEl = null, g(e, "selectedDates", []), p(e, n.tooltipEl, null), y(e);
-		})(a, e);
-		n.addEventListener("mousemove", l), n.addEventListener("mouseleave", o), n.addEventListener("keydown", i), r.cleanup = () => {
-			n.removeEventListener("mousemove", l), n.removeEventListener("mouseleave", o), n.removeEventListener("keydown", i);
+			let n = y(e);
+			n.lastDateEl = null, f(e, "selectedDates", []), h(e, n.tooltipEl, null), g(e);
+		})(n, e);
+		a.addEventListener("mousemove", l), a.addEventListener("mouseleave", o), a.addEventListener("keydown", i), r.cleanup = () => {
+			a.removeEventListener("mousemove", l), a.removeEventListener("mouseleave", o), a.removeEventListener("keydown", i);
 		};
 	}
-	a.disableDatesGaps && (r.rangeMin ??= a.context.displayDateMin, r.rangeMax ??= a.context.displayDateMax), r.tooltipEl = a.onCreateDateRangeTooltip ? a.context.mainElement.querySelector("[data-vc-date-range-tooltip]") : null;
+	n.disableDatesGaps && (r.rangeMin ??= n.context.displayDateMin, r.rangeMax ??= n.context.displayDateMax), r.tooltipEl = n.onCreateDateRangeTooltip ? n.context.mainElement.querySelector("[data-vc-date-range-tooltip]") : null;
 	let i = null == l ? void 0 : l.dataset.vcDate;
 	if (i) {
-		let e = 1 === a.context.selectedDates.length && a.context.selectedDates[0].includes(i);
-		g(a, "selectedDates", e && !x(a) ? [i, i] : e && x(a) ? [] : a.context.selectedDates.length > 1 ? [i] : [...a.context.selectedDates, i]), a.context.selectedDates.length > 1 && b(a.context.selectedDates);
+		let e = 1 === n.context.selectedDates.length && n.context.selectedDates[0].includes(i);
+		f(n, "selectedDates", e && !b(n) ? [i, i] : e && b(n) ? [] : n.context.selectedDates.length > 1 ? [i] : [...n.context.selectedDates, i]), n.context.selectedDates.length > 1 && D(n.context.selectedDates);
 	}
 	({
 		set: () => {
-			a.disableDatesGaps && ((n) => {
+			n.disableDatesGaps && ((n) => {
 				var a, l;
 				if (null == n || null == (a = n.context) || null == (a = a.selectedDates) || !a[0] || null == (l = n.context.disableDates) || !l[0]) return;
 				let o = e(n.context.selectedDates[0]), [r, i] = n.context.disableDates.map((t) => e(t)).reduce(([e, t], n) => [o >= n ? n : e, o < n && null === t ? n : t], [null, null]);
-				r && g(n, "displayDateMin", t(new Date(r.setDate(r.getDate() + 1)))), i && g(n, "displayDateMax", t(new Date(i.setDate(i.getDate() - 1)))), n.disableDatesPast && !n.disableAllDates && e(n.context.displayDateMin) < e(n.context.dateToday) && g(n, "displayDateMin", n.context.dateToday);
-			})(a), p(a, r.tooltipEl, l);
+				r && f(n, "displayDateMin", t(new Date(r.setDate(r.getDate() + 1)))), i && f(n, "displayDateMax", t(new Date(i.setDate(i.getDate() - 1)))), n.disableDatesPast && !n.disableAllDates && e(n.context.displayDateMin) < e(n.context.dateToday) && f(n, "displayDateMin", n.context.dateToday);
+			})(n), h(n, r.tooltipEl, l);
 		},
 		reset: () => {
 			if (!o) return;
-			let [e, t] = [a.context.selectedDates[0], a.context.selectedDates[a.context.selectedDates.length - 1]];
-			g(a, "selectedDates", a.context.selectedDates[0] === a.context.selectedDates[a.context.selectedDates.length - 1] ? [a.context.selectedDates[0], a.context.selectedDates[0]] : a.enableEdgeDatesOnly ? [e, t] : (() => {
-				let l = new Set(a.context.disableDates);
-				return n([`${e}:${t}`]).filter((e) => !l.has(e));
-			})()), a.disableDatesGaps && (g(a, "displayDateMin", r.rangeMin), g(a, "displayDateMax", r.rangeMax)), a.onCreateDateRangeTooltip && p(a, r.tooltipEl, a.context.selectedDates[0] ? l : null);
+			let [e, t] = [n.context.selectedDates[0], n.context.selectedDates[n.context.selectedDates.length - 1]], i = n.context.selectedDates[0] !== n.context.selectedDates[n.context.selectedDates.length - 1];
+			f(n, "selectedDates", e ? i ? n.enableEdgeDatesOnly ? [e, t] : (() => {
+				let l = new Set(n.context.disableDates);
+				return a([`${e}:${t}`]).filter((e) => !l.has(e));
+			})() : [n.context.selectedDates[0], n.context.selectedDates[0]] : []), n.disableDatesGaps && (f(n, "displayDateMin", r.rangeMin), f(n, "displayDateMax", r.rangeMax)), n.onCreateDateRangeTooltip && h(n, r.tooltipEl, n.context.selectedDates[0] ? l : null);
 		}
-	})[1 === a.context.selectedDates.length ? "set" : "reset"]();
+	})[1 === n.context.selectedDates.length ? "set" : "reset"]();
 };
-var w = (e) => e.getRootNode ? e.getRootNode() : document;
-var E = /* @__PURE__ */ new WeakSet();
-var k = "data-vc-prev-tabindex";
-var T = (e) => e.tabIndex >= 0 && !e.hasAttribute("disabled") && "true" !== e.getAttribute("aria-disabled");
-var A = (e) => {
-	if (e.hasAttribute(k)) return;
-	let t = e.getAttribute("tabindex");
-	e.setAttribute(k, null == t ? "" : t);
-};
+var E = (e) => e.getRootNode ? e.getRootNode() : document;
+var k = /* @__PURE__ */ new WeakSet();
+var T = "data-vc-prev-tabindex";
+var A = (e) => e.tabIndex >= 0 && !e.hasAttribute("disabled") && "true" !== e.getAttribute("aria-disabled");
 var C = (e) => {
-	if (!e.hasAttribute(k)) return;
-	let t = e.getAttribute(k);
-	"" === t || null === t ? e.removeAttribute("tabindex") : e.setAttribute("tabindex", t), e.removeAttribute(k);
+	if (e.hasAttribute(T)) return;
+	let t = e.getAttribute("tabindex");
+	e.setAttribute(T, null == t ? "" : t);
 };
 var S = (e) => {
+	if (!e.hasAttribute(T)) return;
+	let t = e.getAttribute(T);
+	"" === t || null === t ? e.removeAttribute("tabindex") : e.setAttribute("tabindex", t), e.removeAttribute(T);
+};
+var $ = (e) => {
 	e.setAttribute("inert", ""), e.ariaHidden = "true", ((e) => {
-		T(e) && (A(e), e.tabIndex = -1);
-		let t = document.createTreeWalker(e, NodeFilter.SHOW_ELEMENT, { acceptNode: (e) => T(e) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP });
+		A(e) && (C(e), e.tabIndex = -1);
+		let t = document.createTreeWalker(e, NodeFilter.SHOW_ELEMENT, { acceptNode: (e) => A(e) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP });
 		for (; t.nextNode();) {
 			let e = t.currentNode;
-			A(e), e.tabIndex = -1;
+			C(e), e.tabIndex = -1;
 		}
 	})(e);
 };
-var $ = (e) => {
+var Y = (e) => {
 	var t;
-	if (H(e), !e.context.isShowInInputMode || !e.context.currentType) return;
-	let n = e.context.mainElement.contains(w(e.context.mainElement).activeElement);
-	e.context.mainElement.dataset.vcCalendarHidden = "", g(e, "isShowInInputMode", !1), e.inputMode && S(e.context.mainElement), null != (t = e.context.inputElement) && t.hasAttribute("aria-expanded") && e.context.inputElement.setAttribute("aria-expanded", "false"), e.context.cleanupHandlers[0] && (e.context.cleanupHandlers.forEach((e) => e()), g(e, "cleanupHandlers", [])), e.inputMode && e.context.inputElement && n && (("function" == typeof e.openOnFocus || !0 === e.openOnFocus) && ((e) => {
-		E.add(e);
+	if (F(e), !e.context.isShowInInputMode || !e.context.currentType) return;
+	let n = e.context.mainElement.contains(E(e.context.mainElement).activeElement);
+	e.context.mainElement.dataset.vcCalendarHidden = "", f(e, "isShowInInputMode", !1), e.inputMode && $(e.context.mainElement), null != (t = e.context.inputElement) && t.hasAttribute("aria-expanded") && e.context.inputElement.setAttribute("aria-expanded", "false"), e.context.cleanupHandlers[0] && (e.context.cleanupHandlers.forEach((e) => e()), f(e, "cleanupHandlers", [])), e.inputMode && e.context.inputElement && n && (("function" == typeof e.openOnFocus || !0 === e.openOnFocus) && ((e) => {
+		k.add(e);
 	})(e), e.context.inputElement.focus()), e.onHide && e.onHide(e);
 };
-function Y(e) {
+var N = (e) => {
+	let t = [], n = document.createTreeWalker(e, NodeFilter.SHOW_ELEMENT, { acceptNode: (e) => {
+		let t = e;
+		return t.hasAttribute("inert") ? NodeFilter.FILTER_REJECT : t.tabIndex >= 0 && !t.hasAttribute("disabled") && "true" !== t.getAttribute("aria-disabled") && "hidden" !== t.style.visibility ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+	} });
+	for (; n.nextNode();) t.push(n.currentNode);
+	return t;
+};
+function I(e) {
 	if (null == e || !e.getBoundingClientRect) return {
 		top: 0,
 		bottom: 0,
@@ -4701,13 +4718,13 @@ function Y(e) {
 		left: t.left + window.scrollX - n.clientLeft
 	};
 }
-function N() {
+function L() {
 	return {
 		vw: Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0),
 		vh: Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0)
 	};
 }
-function I(e, t, n = 5) {
+function W(e, t, n = 5) {
 	let a = {
 		top: !0,
 		bottom: !0,
@@ -4722,14 +4739,14 @@ function I(e, t, n = 5) {
 		let { top: t, left: n } = {
 			left: window.scrollX || document.documentElement.scrollLeft || 0,
 			top: window.scrollY || document.documentElement.scrollTop || 0
-		}, { top: a, left: l } = Y(e), { vh: o, vw: r } = N(), i = a - t, s = l - n;
+		}, { top: a, left: l } = I(e), { vh: o, vw: r } = L(), i = a - t, s = l - n;
 		return {
 			top: i,
 			bottom: o - (i + e.clientHeight),
 			left: s,
 			right: r - (s + e.clientWidth)
 		};
-	}(e), { top: i, left: s } = Y(e), { height: c, width: d } = t.getBoundingClientRect(), { vh: u, vw: m } = N(), p = m / 2, h = u / 2;
+	}(e), { top: i, left: s } = I(e), { height: c, width: d } = t.getBoundingClientRect(), { vh: u, vw: m } = L(), p = m / 2, h = u / 2;
 	return [
 		{
 			condition: i < h,
@@ -4759,12 +4776,12 @@ function I(e, t, n = 5) {
 		parentPositions: l
 	};
 }
-var L = (e, t, n) => {
+var H = (e, t, n) => {
 	if (!e) return;
 	let a = "auto" === n ? function(e, t) {
 		let n = "left";
 		if (!t || !e) return n;
-		let { canShow: a, parentPositions: l } = I(e, t), o = a.left && a.right;
+		let { canShow: a, parentPositions: l } = W(e, t), o = a.left && a.right;
 		return (o && a.bottom ? "center" : o && a.top ? ["top", "center"] : Array.isArray(l) ? ["bottom" === l[0] ? "top" : "bottom", ...l.slice(1)] : l) || n;
 	}(e, t) : n, l = {
 		top: -t.offsetHeight,
@@ -4774,7 +4791,7 @@ var L = (e, t, n) => {
 		right: e.offsetWidth - t.offsetWidth
 	}, o = Array.isArray(a) ? a[0] : "bottom", r = Array.isArray(a) ? a[1] : a;
 	t.dataset.vcPosition = o;
-	let { top: i, left: s } = Y(e), c = i + l[o], d = s + l[r], { vw: u } = N();
+	let { top: i, left: s } = I(e), c = i + l[o], d = s + l[r], { vw: u } = L();
 	if (d + t.clientWidth > u) {
 		let e = window.innerWidth - document.body.clientWidth;
 		d = u - t.clientWidth - e;
@@ -4784,61 +4801,64 @@ var L = (e, t, n) => {
 		top: `${c}px`
 	});
 };
-var W = /* @__PURE__ */ new WeakMap();
-var H = (e) => {
-	clearTimeout(W.get(e)), W.delete(e);
-};
-var O = (e) => {
-	H(e), W.set(e, setTimeout(() => {
-		W.delete(e), e.context.isDestroyed || q(e);
-	}));
+var O = /* @__PURE__ */ new WeakMap();
+var F = (e) => {
+	clearTimeout(O.get(e)), O.delete(e);
 };
 var q = (e) => {
+	F(e), O.set(e, setTimeout(() => {
+		O.delete(e), e.context.isDestroyed || P(e);
+	}));
+};
+var P = (e) => {
 	var t, n;
-	if (H(e), e.context.isShowInInputMode || e.context.isDestroyed) return;
+	if (F(e), e.context.isShowInInputMode || e.context.isDestroyed) return;
 	if (!e.context.currentType) return void e.context.mainElement.click();
-	g(e, "cleanupHandlers", []), g(e, "isShowInInputMode", !0), e.inputMode && ((n = e.context.mainElement).removeAttribute("inert"), n.removeAttribute("aria-hidden"), ((e) => {
-		C(e), e.querySelectorAll(`[${k}]`).forEach(C);
-	})(n)), L(e.context.inputElement, e.context.mainElement, e.positionToInput), e.context.mainElement.removeAttribute("data-vc-calendar-hidden"), null != (t = e.context.inputElement) && t.hasAttribute("aria-expanded") && e.context.inputElement.setAttribute("aria-expanded", "true");
+	f(e, "cleanupHandlers", []), f(e, "isShowInInputMode", !0), e.inputMode && ((n = e.context.mainElement).removeAttribute("inert"), n.removeAttribute("aria-hidden"), ((e) => {
+		S(e), e.querySelectorAll(`[${T}]`).forEach(S);
+	})(n)), H(e.context.inputElement, e.context.mainElement, e.positionToInput), e.context.mainElement.removeAttribute("data-vc-calendar-hidden"), null != (t = e.context.inputElement) && t.hasAttribute("aria-expanded") && e.context.inputElement.setAttribute("aria-expanded", "true");
 	let a = () => {
-		L(e.context.inputElement, e.context.mainElement, e.positionToInput);
+		H(e.context.inputElement, e.context.mainElement, e.positionToInput);
 	};
 	window.addEventListener("resize", a), e.context.cleanupHandlers.push(() => window.removeEventListener("resize", a));
 	let l = (t) => {
-		"Escape" === t.key && $(e);
+		if ("Escape" === t.key) return Y(e);
+		if ("Tab" !== t.key) return;
+		let n = N(e.context.mainElement);
+		t.composedPath()[0] === n[t.shiftKey ? 0 : n.length - 1] && (t.shiftKey && t.preventDefault(), Y(e));
 	};
 	document.addEventListener("keydown", l), e.context.cleanupHandlers.push(() => document.removeEventListener("keydown", l));
 	let o = (t) => {
 		var n;
 		let a = null == (n = t.composedPath()[0]) ? t.target : n;
-		a === e.context.inputElement || e.context.mainElement.contains(a) || $(e);
+		a === e.context.inputElement || e.context.mainElement.contains(a) || Y(e);
 	};
 	document.addEventListener("click", o, { capture: !0 }), e.context.cleanupHandlers.push(() => document.removeEventListener("click", o, { capture: !0 })), e.onShow && e.onShow(e);
 };
-var F = "The calendar has not been initialized, please initialize it using the \"init()\" method first.";
-var P = "You specified an incorrect language label or did not specify the required number of values ​​for «locale.weekdays» or «locale.months».";
-var _ = (e) => String(e).replace(/[&<>"']/g, (e) => ({
+var R = "The calendar has not been initialized, please initialize it using the \"init()\" method first.";
+var _ = "You specified an incorrect language label or did not specify the required number of values ​​for «locale.weekdays» or «locale.months».";
+var j = (e) => String(e).replace(/[&<>"']/g, (e) => ({
 	"&": "&amp;",
 	"<": "&lt;",
 	">": "&gt;",
 	"\"": "&quot;",
 	"'": "&#39;"
 })[e]);
-var R = (e, t) => `\n  <div class="${_(e.styles.header)}" data-vc="header" role="group" aria-label="${_(e.labels.navigation)}">\n${t ? `    <#ArrowPrev [${t}] />\n` : ""}    <div class="${_(e.styles.headerContent)}" data-vc-header="content" aria-live="polite" aria-atomic="true">\n      <#Month />\n      <#Year />\n    </div>\n${t ? `    <#ArrowNext [${t}] />\n` : ""}  </div>\n`;
-var j = (e, t = "month") => `${R(e, t)}  <div class="${_(e.styles.wrapper)}" data-vc="wrapper">\n    <#WeekNumbers />\n    <div class="${_(e.styles.content)}" data-vc="content" role="grid">\n      <#Week />\n      <#Dates />\n      <#DateRangeTooltip />\n    </div>\n  </div>\n  <#Collapse />\n  <#ControlTime />\n`;
-var z = (e) => e;
-var K = /* @__PURE__ */ new WeakMap();
-var B = (e) => {
-	var t;
-	null == (t = K.get(e)) || t.observer.disconnect(), K.delete(e);
-};
-var U = B;
+var z = (e, t) => `\n  <div class="${j(e.styles.header)}" data-vc="header" role="group" aria-label="${j(e.labels.navigation)}">\n${t ? `    <#ArrowPrev [${t}] />\n` : ""}    <div class="${j(e.styles.headerContent)}" data-vc-header="content" aria-live="polite" aria-atomic="true">\n      <#Month />\n      <#Year />\n    </div>\n${t ? `    <#ArrowNext [${t}] />\n` : ""}  </div>\n`;
+var K = (e, t = "month") => `${z(e, t)}  <div class="${j(e.styles.wrapper)}" data-vc="wrapper">\n    <#WeekNumbers />\n    <div class="${j(e.styles.content)}" data-vc="content" role="grid">\n      <#Week />\n      <#Dates />\n      <#DateRangeTooltip />\n    </div>\n  </div>\n  <#Collapse />\n  <#ControlTime />\n`;
+var U = (e) => e;
+var B = /* @__PURE__ */ new WeakMap();
 var X = (e) => {
 	var t;
-	return !(e.animation || e.enableCollapse || e.onCreateDateEls || e.onCreateDateRangeTooltip || e.disableDatesGaps || e.popups && Object.keys(e.popups).length || e.sanitizerHTML !== z || "default" !== e.context.currentType && "multiple" !== e.context.currentType || e.layouts[e.context.currentType] !== ("multiple" === e.context.currentType ? null == (t = u(e).months) ? void 0 : t.layout(e) : j(e)));
+	null == (t = B.get(e)) || t.observer.disconnect(), B.delete(e);
 };
-var G = (e) => JSON.stringify(Object.entries(e).filter(([e]) => "context" !== e && "selectedDates" !== e), (e, t) => "function" == typeof t || t);
-var Z = ({ context: e }) => JSON.stringify([
+var G = X;
+var Z = (e) => {
+	var t;
+	return !(e.animation || e.enableCollapse || e.onCreateDateEls || e.onCreateDateRangeTooltip || e.disableDatesGaps || e.popups && Object.keys(e.popups).length || e.sanitizerHTML !== U || "default" !== e.context.currentType && "multiple" !== e.context.currentType || e.layouts[e.context.currentType] !== ("multiple" === e.context.currentType ? null == (t = m(e).months) ? void 0 : t.layout(e) : K(e)));
+};
+var J = (e) => JSON.stringify(Object.entries(e).filter(([e]) => "context" !== e && "selectedDates" !== e), (e, t) => "function" == typeof t || t);
+var V = ({ context: e }) => JSON.stringify([
 	e.currentType,
 	e.locale,
 	e.dateToday,
@@ -4854,25 +4874,25 @@ var Z = ({ context: e }) => JSON.stringify([
 	e.selectedKeeping,
 	e.selectedTime
 ]);
-var V = (e) => JSON.stringify([
-	Z(e),
+var Q = (e) => JSON.stringify([
+	V(e),
 	e.context.displayYear,
 	e.context.displayWeekDate,
 	e.context.selectedDates,
 	e.context.disableDates,
 	e.context.enableDates
 ]);
-var J = (e, t = !1) => {
-	let n = K.get(e);
-	if (!n || !t && !n.fullLayout || n.dirty || n.observer.takeRecords().length || !X(e)) return;
-	let a = w(e.context.mainElement).activeElement;
+var ee = (e, t = !1) => {
+	let n = B.get(e);
+	if (!n || !t && !n.fullLayout || n.dirty || n.observer.takeRecords().length || !Z(e)) return;
+	let a = E(e.context.mainElement).activeElement;
 	if (!a || a === e.context.mainElement || !e.context.mainElement.contains(a) || t && !a.closest("[data-vc=\"column\"], [data-vc=\"dates\"], [data-vc-week=\"numbers\"]")) try {
-		if (n.options === G(e) && n.context === V(e) && n.timezone === new Intl.DateTimeFormat().resolvedOptions().timeZone) return n;
+		if (n.options === J(e) && n.context === Q(e) && n.timezone === new Intl.DateTimeFormat().resolvedOptions().timeZone) return n;
 	} catch (l) {}
 };
-var Q = (e, t = !1) => {
-	if (B(e), X(e) && !e.context.isDestroyed) try {
-		let n = G(e), a = V(e);
+var te = (e, t = !1) => {
+	if (X(e), Z(e) && !e.context.isDestroyed) try {
+		let n = J(e), a = Q(e);
 		if (n.length + a.length > 262144) return;
 		let l = Array.from(e.context.mainElement.querySelectorAll("[data-vc=\"dates\"]"));
 		if (l.length !== e.context.displayMonthsCount) return;
@@ -4882,7 +4902,7 @@ var Q = (e, t = !1) => {
 			fullLayout: t,
 			options: n,
 			context: a,
-			structure: Z(e),
+			structure: V(e),
 			timezone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
 			month: 12 * e.context.selectedYear + e.context.selectedMonth,
 			count: l.length
@@ -4892,30 +4912,30 @@ var Q = (e, t = !1) => {
 			childList: !0,
 			attributes: !0,
 			characterData: !0
-		}), K.set(e, o);
+		}), B.set(e, o);
 	} catch (n) {
-		B(e);
+		X(e);
 	}
 };
-var ee = (e, t, n, a = "") => {
+var ne = (e, t, n, a = "") => {
 	t ? e.getAttribute(n) !== a && e.setAttribute(n, a) : e.getAttribute(n) === a && e.removeAttribute(n);
 };
-var te = (t, n, a, l, o, i, s) => {
+var ae = (t, n, a, l, o, r, s) => {
 	var c;
-	let d = (p = i, Date.parse(`${p}T00:00:00`)), u = r(t), m = u.min > d || u.max < d || u.disabled.set.has(i) || !t.selectionMonthsMode && "current" !== s || !t.selectionYearsMode && e(i).getFullYear() !== n;
+	let d = (p = r, Date.parse(`${p}T00:00:00`)), u = i(t), m = u.min > d || u.max < d || u.disabled.set.has(r) || !t.selectionMonthsMode && "current" !== s || !t.selectionYearsMode && e(r).getFullYear() !== n;
 	var p;
-	ee(a, m, "data-vc-date-disabled"), l && ee(l, m, "aria-disabled", "true"), l && m && ee(l, !0, "tabindex", "-1"), l && l.disabled !== !!m && (l.disabled = !!m), ee(a, !t.disableToday && t.context.dateToday === i, "data-vc-date-today"), ee(a, !t.disableToday && t.context.dateToday === i, "aria-current", "date"), ee(a, null == (c = t.selectedWeekends) ? void 0 : c.includes(o), "data-vc-date-weekend"), ee(a, u.holidays.has(i), "data-vc-date-holiday");
-	let h = u.selected.set.has(i), v = h ? "" : void 0;
-	h ? (ee(a, !0, "aria-selected", "true"), t.context.selectedDates.length > 1 && "multiple-ranged" === t.selectionDatesMode && (t.context.selectedDates[0] === i && t.context.selectedDates[t.context.selectedDates.length - 1] === i ? v = "first-and-last" : t.context.selectedDates[0] === i ? v = "first" : t.context.selectedDates[t.context.selectedDates.length - 1] === i && (v = "last"), t.context.selectedDates[0] !== i && t.context.selectedDates[t.context.selectedDates.length - 1] !== i && (v = "middle"))) : a.hasAttribute("data-vc-date-selected") && a.removeAttribute("aria-selected"), !u.disabled.set.has(i) && t.enableEdgeDatesOnly && t.context.selectedDates.length > 1 && "multiple-ranged" === t.selectionDatesMode && (d > u.first && d < u.last ? v = "middle" : "middle" === v && (v = void 0)), void 0 === v ? a.hasAttribute("data-vc-date-selected") && a.removeAttribute("data-vc-date-selected") : ee(a, !0, "data-vc-date-selected", v);
+	ne(a, m, "data-vc-date-disabled"), l && ne(l, m, "aria-disabled", "true"), l && m && ne(l, !0, "tabindex", "-1"), l && l.disabled !== !!m && (l.disabled = !!m), ne(a, !t.disableToday && t.context.dateToday === r, "data-vc-date-today"), ne(a, !t.disableToday && t.context.dateToday === r, "aria-current", "date"), ne(a, null == (c = t.selectedWeekends) ? void 0 : c.includes(o), "data-vc-date-weekend"), ne(a, u.holidays.has(r), "data-vc-date-holiday");
+	let h = u.selected.set.has(r), v = h ? "" : void 0;
+	h ? (ne(a, !0, "aria-selected", "true"), t.context.selectedDates.length > 1 && "multiple-ranged" === t.selectionDatesMode && (t.context.selectedDates[0] === r && t.context.selectedDates[t.context.selectedDates.length - 1] === r ? v = "first-and-last" : t.context.selectedDates[0] === r ? v = "first" : t.context.selectedDates[t.context.selectedDates.length - 1] === r && (v = "last"), t.context.selectedDates[0] !== r && t.context.selectedDates[t.context.selectedDates.length - 1] !== r && (v = "middle"))) : a.hasAttribute("data-vc-date-selected") && a.removeAttribute("aria-selected"), !u.disabled.set.has(r) && t.enableEdgeDatesOnly && t.context.selectedDates.length > 1 && "multiple-ranged" === t.selectionDatesMode && (d > u.first && d < u.last ? v = "middle" : "middle" === v && (v = void 0)), void 0 === v ? a.hasAttribute("data-vc-date-selected") && a.removeAttribute("data-vc-date-selected") : ne(a, !0, "data-vc-date-selected", v);
 };
-var ne = /* @__PURE__ */ new Map();
-var ae = /* @__PURE__ */ new Map();
-var le = (e, t, n) => {
+var le = /* @__PURE__ */ new Map();
+var oe = /* @__PURE__ */ new Map();
+var re = (e, t, n) => {
 	var a, l;
-	let o = null == (a = e.disableWeekdays) ? void 0 : a.includes(n), i = e.disableAllDates && !(null == (l = e.context.enableDates) || !l[0]), s = r(e);
-	if ((o || i) && !s.enabled.set.has(t) && !s.disabled.set.has(t)) {
+	let o = null == (a = e.disableWeekdays) ? void 0 : a.includes(n), r = e.disableAllDates && !(null == (l = e.context.enableDates) || !l[0]), s = i(e);
+	if ((o || r) && !s.enabled.set.has(t) && !s.disabled.set.has(t)) {
 		let n = e.context.disableDates;
-		if (s.disabled.set.add(t), e.onCreateDateEls) n.push(t), b(n), s.disabled.values = n.slice();
+		if (s.disabled.set.add(t), e.onCreateDateEls) n.push(t), D(n), s.disabled.values = n.slice();
 		else {
 			let e = +new Date(t), a = 0, l = n.length;
 			for (; a < l;) {
@@ -4926,22 +4946,22 @@ var le = (e, t, n) => {
 		}
 	}
 };
-var oe = (t, n, a, l, r, i) => {
+var ie = (t, n, a, l, o, i) => {
 	var s;
-	let c, d = e(r).getDay(), m = "string" == typeof t.locale && t.locale.length ? t.locale : "en", p = document.createElement("div");
-	p.className = t.styles.date, p.dataset.vcDate = r, p.dataset.vcDateMonth = i, p.dataset.vcDateWeekDay = String(d), p.role = "gridcell", ("current" === i || t.displayDatesOutside) && (c = document.createElement("button"), c.className = t.styles.dateBtn, c.type = "button", c.dataset.vcDateBtn = "", c.ariaLabel = ((e, t) => {
-		let n = `${t}:${e}`, a = ae.get(n);
+	let c, d = e(o).getDay(), u = "string" == typeof t.locale && t.locale.length ? t.locale : "en", p = document.createElement("div");
+	p.className = t.styles.date, p.dataset.vcDate = o, p.dataset.vcDateMonth = i, p.dataset.vcDateWeekDay = String(d), p.role = "gridcell", ("current" === i || t.displayDatesOutside) && (c = document.createElement("button"), c.className = t.styles.dateBtn, c.type = "button", c.dataset.vcDateBtn = "", c.ariaLabel = ((e, t) => {
+		let n = `${t}:${e}`, a = oe.get(n);
 		if (void 0 !== a) return a;
-		let l = ne.get(t);
+		let l = le.get(t);
 		l || (l = new Intl.DateTimeFormat(t, {
 			dateStyle: "long",
 			timeZone: "UTC"
-		}), ne.size >= 8 && ne.delete(ne.keys().next().value), ne.set(t, l));
+		}), le.size >= 8 && le.delete(le.keys().next().value), le.set(t, l));
 		let o = l.format(/* @__PURE__ */ new Date(`${e}T00:00:00.000Z`));
-		return ae.size >= 512 && ae.delete(ae.keys().next().value), ae.set(n, o), o;
-	})(r, m), c.innerText = String(l), p.appendChild(c)), t.enableWeekNumbers && (null == (s = u(t).weeks) || s.date(t, p, r)), le(t, r, d), te(t, n, p, c, d, r, i), a.addDate(p), t.onCreateDateEls && (t.onCreateDateEls(t, p), o(t));
+		return oe.size >= 512 && oe.delete(oe.keys().next().value), oe.set(n, o), o;
+	})(o, u), c.innerText = String(l), p.appendChild(c)), t.enableWeekNumbers && (null == (s = m(t).weeks) || s.date(t, p, o)), re(t, o, d), ae(t, n, p, c, d, o, i), a.addDate(p), t.onCreateDateEls && (t.onCreateDateEls(t, p), r(t));
 };
-var re = [
+var se = [
 	{
 		container: "[data-vc=\"dates\"]",
 		item: "[data-vc-date-btn]",
@@ -4958,102 +4978,100 @@ var re = [
 		active: ["[data-vc-years-year-selected]"]
 	}
 ];
-var ie = (e) => !e.hasAttribute("disabled") && "true" !== e.getAttribute("aria-disabled");
-var se = (e, t, n) => {
-	if (n && ie(n)) return e.querySelectorAll(`${t.item}:not([tabindex="-1"])`).forEach((e) => {
+var ce = (e) => !e.hasAttribute("disabled") && "true" !== e.getAttribute("aria-disabled");
+var de = (e, t, n) => {
+	if (n && ce(n)) return e.querySelectorAll(`${t.item}:not([tabindex="-1"])`).forEach((e) => {
 		e !== n && (e.tabIndex = -1);
 	}), void ("0" !== n.getAttribute("tabindex") && (n.tabIndex = 0));
 	let a = Array.from(e.querySelectorAll(t.item));
 	if (!a[0]) return;
 	let l = ((e, t, n) => {
 		var a;
-		let l = t.active.map((t) => e.querySelector(t)).find((e) => !!e && ie(e));
-		return null == (a = null == l ? n.find(ie) : l) ? n[0] : a;
+		let l = t.active.map((t) => e.querySelector(t)).find((e) => !!e && ce(e));
+		return null == (a = null == l ? n.find(ce) : l) ? n[0] : a;
 	})(e, t, a);
 	a.forEach((e) => {
 		let t = e === l ? 0 : -1;
 		e.getAttribute("tabindex") !== String(t) && (e.tabIndex = t);
 	});
 };
-var ce = (e) => {
-	let t = e.target, n = re.find((e) => {
+var ue = (e) => {
+	let t = e.target, n = se.find((e) => {
 		var n;
 		return null == (n = t.matches) ? void 0 : n.call(t, e.item);
 	}), a = n ? t.closest(n.container) : null;
-	n && a && se(a, n, t);
+	n && a && de(a, n, t);
 };
-var de = (e) => {
-	re.forEach((t) => {
+var me = (e) => {
+	se.forEach((t) => {
 		e.context.mainElement.querySelectorAll(t.container).forEach((e) => {
-			e.closest("[data-vc-ghost]") || se(e, t, null);
+			e.closest("[data-vc-ghost]") || de(e, t, null);
 		});
 	});
 };
-var ue = (e, n, a = !0) => {
-	var l;
-	U(e);
-	let r = new Date(e.context.selectedYear, e.context.selectedMonth, 1), i = e.context.mainElement.querySelectorAll("[data-vc=\"dates\"]"), s = u(e).weeks, c = e.enableWeekNumbers ? e.context.mainElement.querySelectorAll("[data-vc-week=\"numbers\"]") : [], d = null == (l = u(e).annotations) ? void 0 : l.prepare(e, i.length);
-	i.forEach((a, l) => {
-		e.selectionDatesMode || (a.dataset.vcDatesDisabled = "");
-		let i = n ? 12 * e.context.selectedYear + e.context.selectedMonth + l - n.month : -1;
-		if (n && i >= 0 && i < n.count) return;
-		if (a.textContent = "", o(e), "week" === e.context.currentType) return s?.dates(e, a), d?.(a), void (null == s || s.numbers(e, 0, 7, c[l], a));
-		let u = new Date(r);
-		u.setMonth(u.getMonth() + l);
-		let m = u.getMonth(), p = u.getFullYear(), h = (new Date(p, m, 1).getDay() - e.firstWeekday + 7) % 7, v = new Date(p, m + 1, 0).getDate(), y = h + v, g = Math.ceil(y / 7), f = 7 * g - y, x = [];
-		for (let t = 0; t < g; t++) {
+var pe = (e, t, n = !0) => {
+	var a;
+	G(e);
+	let l = new Date(e.context.selectedYear, e.context.selectedMonth, 1), o = e.context.mainElement.querySelectorAll("[data-vc=\"dates\"]"), i = m(e).weeks, s = e.enableWeekNumbers ? e.context.mainElement.querySelectorAll("[data-vc-week=\"numbers\"]") : [], c = null == (a = m(e).annotations) ? void 0 : a.prepare(e, o.length);
+	o.forEach((n, a) => {
+		e.selectionDatesMode || (n.dataset.vcDatesDisabled = "");
+		let o = t ? 12 * e.context.selectedYear + e.context.selectedMonth + a - t.month : -1;
+		if (t && o >= 0 && o < t.count) return;
+		if (n.textContent = "", r(e), "week" === e.context.currentType) return i?.dates(e, n), c?.(n), void (null == i || i.numbers(e, 0, 7, s[a], n));
+		let d = new Date(l);
+		d.setMonth(d.getMonth() + a);
+		let u = d.getMonth(), m = d.getFullYear(), p = (new Date(m, u, 1).getDay() - e.firstWeekday + 7) % 7, h = new Date(Date.UTC(m, u + 1, 0)).getUTCDate(), v = p + h, y = Math.ceil(v / 7), g = 7 * y - v, f = [];
+		for (let t = 0; t < y; t++) {
 			let t = document.createElement("div");
-			t.className = e.styles.datesRow, t.setAttribute("data-vc-dates", "row"), t.setAttribute("role", "row"), x.push(t);
+			t.className = e.styles.datesRow, t.setAttribute("data-vc-dates", "row"), t.setAttribute("role", "row"), f.push(t);
 		}
-		let b = 0, D = 0, M = { addDate: (e) => {
-			x[b].appendChild(e), D++, D >= 7 && (b++, D = 0);
+		let x = 0, b = 0, D = { addDate: (e) => {
+			f[x].appendChild(e), b++, b >= 7 && (x++, b = 0);
 		} };
 		((e, t, n, a, l) => {
-			let o = new Date(n, a, 0).getDate() - (l - 1), r = 0 === a ? n - 1 : n, i = 0 === a ? 12 : a < 10 ? `0${a}` : a;
-			for (let s = l; s > 0; s--, o++) oe(e, n, t, o, `${r}-${i}-${o}`, "prev");
-		})(e, M, p, m, h), ((e, n, a, l, o) => {
-			for (let r = 1; r <= a; r++) {
-				let a = new Date(l, o, r);
-				oe(e, l, n, r, t(a), "current");
-			}
-		})(e, M, v, p, m), ((e, t, n, a, l) => {
+			let o = new Date(Date.UTC(n, a, 0)).getUTCDate() - (l - 1), r = 0 === a ? n - 1 : n, i = 0 === a ? 12 : a < 10 ? `0${a}` : a;
+			for (let s = l; s > 0; s--, o++) ie(e, n, t, o, `${r}-${i}-${o}`, "prev");
+		})(e, D, m, u, p), ((e, t, n, a, l) => {
+			let o = l + 1 < 10 ? `0${l + 1}` : l + 1;
+			for (let r = 1; r <= n; r++) ie(e, a, t, r, `${a}-${o}-${r < 10 ? `0${r}` : r}`, "current");
+		})(e, D, h, m, u), ((e, t, n, a, l) => {
 			let o = l + 1 === 12 ? a + 1 : a, r = l + 1 === 12 ? "01" : l + 2 < 10 ? `0${l + 2}` : l + 2;
 			for (let i = 1; i <= n; i++) {
 				let n = `${o}-${r}-${i < 10 ? `0${i}` : String(i)}`;
-				oe(e, a, t, i, n, "next");
+				ie(e, a, t, i, n, "next");
 			}
-		})(e, M, f, p, m);
-		for (let e of x) a.appendChild(e);
-		d?.(a), s?.numbers(e, h, v, c[l], a);
-	}), de(e), a && Q(e, null == n ? void 0 : n.fullLayout);
+		})(e, D, g, m, u);
+		for (let e of f) n.appendChild(e);
+		c?.(n), i?.numbers(e, p, h, s[a], n);
+	}), me(e), n && te(e, null == t ? void 0 : t.fullLayout);
 };
-var me = (e, t) => `${R(e, "Years" === t ? "year" : void 0)}  <div class="${_(e.styles.wrapper)}" data-vc="wrapper">\n    <div class="${_(e.styles.content)}" data-vc="content">\n      <#${t} />\n    </div>\n  </div>\n`;
-var pe = (e) => me(e, "Months");
-var he = (e) => me(e, "Years");
-var ye = (e, t, n) => e.labels["arrow" + ("prev" === t ? "Prev" : "Next")][n];
-var ge = {
-	ArrowNext: (e, t) => `<button type="button" class="${_(e.styles.arrowNext)}" data-vc-arrow="next" aria-label="${_(ye(e, "next", t))}"></button>`,
-	ArrowPrev: (e, t) => `<button type="button" class="${_(e.styles.arrowPrev)}" data-vc-arrow="prev" aria-label="${_(ye(e, "prev", t))}"></button>`,
-	Dates: (e) => `<div class="${_(e.styles.dates)}" data-vc="dates" role="rowgroup" aria-label="${_(e.labels.dates)}"></div>`,
-	Month: (e) => `<button type="button" class="${_(e.styles.month)}" data-vc="month"></button>`,
-	Months: (e) => `<div class="${_(e.styles.months)}" data-vc="months" role="grid" aria-label="${_(e.labels.months)}"></div>`,
-	Week: (e) => `<div class="${_(e.styles.week)}" data-vc="week" role="row" aria-label="${_(e.labels.week)}"></div>`,
-	Year: (e) => `<button type="button" class="${_(e.styles.year)}" data-vc="year"></button>`,
-	Years: (e) => `<div class="${_(e.styles.years)}" data-vc="years" role="grid" aria-label="${_(e.labels.years)}"></div>`
+var he = (e, t) => `${z(e, "Years" === t ? "year" : void 0)}  <div class="${j(e.styles.wrapper)}" data-vc="wrapper">\n    <div class="${j(e.styles.content)}" data-vc="content">\n      <#${t} />\n    </div>\n  </div>\n`;
+var ve = (e) => he(e, "Months");
+var ye = (e) => he(e, "Years");
+var fe = (e, t, n) => e.labels["arrow" + ("prev" === t ? "Prev" : "Next")][n];
+var xe = {
+	ArrowNext: (e, t) => `<button type="button" class="${j(e.styles.arrowNext)}" data-vc-arrow="next" aria-label="${j(fe(e, "next", t))}"></button>`,
+	ArrowPrev: (e, t) => `<button type="button" class="${j(e.styles.arrowPrev)}" data-vc-arrow="prev" aria-label="${j(fe(e, "prev", t))}"></button>`,
+	Dates: (e) => `<div class="${j(e.styles.dates)}" data-vc="dates" role="rowgroup" aria-label="${j(e.labels.dates)}"></div>`,
+	Month: (e) => `<button type="button" class="${j(e.styles.month)}" data-vc="month"></button>`,
+	Months: (e) => `<div class="${j(e.styles.months)}" data-vc="months" role="grid" aria-label="${j(e.labels.months)}"></div>`,
+	Week: (e) => `<div class="${j(e.styles.week)}" data-vc="week" role="row" aria-label="${j(e.labels.week)}"></div>`,
+	Year: (e) => `<button type="button" class="${j(e.styles.year)}" data-vc="year"></button>`,
+	Years: (e) => `<div class="${j(e.styles.years)}" data-vc="years" role="grid" aria-label="${j(e.labels.years)}"></div>`
 };
-var fe = (e, t) => t.replace(/[\n\t]/g, "").replace(/<#(?!\/?Multiple)(.*?)>/g, (t, n) => {
+var be = (e, t) => t.replace(/[\n\t]/g, "").replace(/<#(?!\/?Multiple)(.*?)>/g, (t, n) => {
 	let a = (n.match(/\[(.*?)\]/) || [])[1], l = ((e, t) => {
 		var n, a, l, o;
-		return "Collapse" === t ? null == (n = u(e).weeks) ? void 0 : n.component : "WeekNumbers" === t ? null == (a = u(e).weeks) ? void 0 : a.numbersComponent : "DateRangeTooltip" === t ? null == (l = u(e).annotations) ? void 0 : l.component : "ControlTime" === t ? null == (o = u(e).time) ? void 0 : o.component : Object.prototype.hasOwnProperty.call(ge, t) ? ge[t] : void 0;
+		return "Collapse" === t ? null == (n = m(e).weeks) ? void 0 : n.component : "WeekNumbers" === t ? null == (a = m(e).weeks) ? void 0 : a.numbersComponent : "DateRangeTooltip" === t ? null == (l = m(e).annotations) ? void 0 : l.component : "ControlTime" === t ? null == (o = m(e).time) ? void 0 : o.component : Object.prototype.hasOwnProperty.call(xe, t) ? xe[t] : void 0;
 	})(e, n.replace(/[/\s\n\t]|\[(.*?)\]/g, "")), o = l ? l(e, null == a ? null : a) : "";
 	return e.sanitizerHTML(o);
 }).replace(/[\n\t]/g, "");
-var xe = (e, t) => {
+var De = (e, t) => {
 	var n, a, l;
-	let o = u(e), r = {
-		default: j,
-		month: pe,
-		year: he,
+	let o = m(e), r = {
+		default: K,
+		month: ve,
+		year: ye,
 		multiple: null == (n = o.months) ? void 0 : n.layout,
 		week: null == (a = o.weeks) ? void 0 : a.layout
 	};
@@ -5062,17 +5080,17 @@ var xe = (e, t) => {
 		var n, a;
 		let l = t;
 		e.layouts[l].length || (e.layouts[l] = null == (n = null == (a = r[l]) ? void 0 : a.call(r, e)) ? "" : n);
-	}), e.context.mainElement.className = e.styles.calendar, e.context.mainElement.dataset.vc = "calendar", e.context.mainElement.dataset.vcType = e.context.currentType, e.context.mainElement.toggleAttribute("data-vc-swipe", e.enableSwipe), e.context.mainElement.role = e.inputMode ? "dialog" : "group", e.context.mainElement.tabIndex = -1, e.context.mainElement.ariaLabel = e.labels.application, null != (l = o.months) && l.render(e, t) || (null == (i = o.time) || i.destroy(e), e.context.mainElement.innerHTML = e.sanitizerHTML(fe(e, e.layouts[e.context.currentType]))), ((e) => {
+	}), e.context.mainElement.className = e.styles.calendar, e.context.mainElement.dataset.vc = "calendar", e.context.mainElement.dataset.vcType = e.context.currentType, e.context.mainElement.toggleAttribute("data-vc-swipe", e.enableSwipe), e.context.mainElement.role = e.inputMode ? "dialog" : "group", e.context.mainElement.tabIndex = -1, e.context.mainElement.ariaLabel = e.labels.application, null != (l = o.months) && l.render(e, t) || (null == (i = o.time) || i.destroy(e), e.context.mainElement.innerHTML = e.sanitizerHTML(be(e, e.layouts[e.context.currentType]))), ((e) => {
 		let t = ["multiple", "multiple-ranged"].includes(String(e.selectionDatesMode));
 		e.context.mainElement.querySelectorAll("[data-vc=\"content\"][role=\"grid\"]").forEach((e) => {
 			t ? e.setAttribute("aria-multiselectable", "true") : e.removeAttribute("aria-multiselectable");
 		});
 	})(e);
 };
-var be = (e, t, n, a) => {
+var Me = (e, t, n, a) => {
 	e.style.visibility = n ? "hidden" : "", t.style.visibility = a ? "hidden" : "";
 };
-var De = (n) => {
+var we = (n) => {
 	if ("month" === n.context.currentType) return;
 	let a = n.context.mainElement.querySelector("[data-vc-arrow=\"prev\"]"), l = n.context.mainElement.querySelector("[data-vc-arrow=\"next\"]");
 	a && l && {
@@ -5080,44 +5098,45 @@ var De = (n) => {
 			let o = e(t(new Date(n.context.selectedYear, n.context.selectedMonth, 1))), r = new Date(o.getTime()), i = new Date(o.getTime());
 			r.setMonth(r.getMonth() - n.monthsToSwitch), i.setMonth(i.getMonth() + n.monthsToSwitch);
 			let s = e(n.context.dateMin), c = e(n.context.dateMax);
-			n.selectionYearsMode || (s.setFullYear(o.getFullYear()), c.setFullYear(o.getFullYear())), be(a, l, !n.selectionMonthsMode || r.getFullYear() < s.getFullYear() || r.getFullYear() === s.getFullYear() && r.getMonth() < s.getMonth(), !n.selectionMonthsMode || i.getFullYear() > c.getFullYear() || i.getFullYear() === c.getFullYear() && i.getMonth() > c.getMonth() - (n.context.displayMonthsCount - 1));
+			n.selectionYearsMode || (s.setFullYear(o.getFullYear()), c.setFullYear(o.getFullYear())), Me(a, l, !n.selectionMonthsMode || r.getFullYear() < s.getFullYear() || r.getFullYear() === s.getFullYear() && r.getMonth() < s.getMonth(), !n.selectionMonthsMode || i.getFullYear() > c.getFullYear() || i.getFullYear() === c.getFullYear() && i.getMonth() > c.getMonth() - (n.context.displayMonthsCount - 1));
 		})(n, a, l),
 		year: () => ((t, n, a) => {
 			let l = e(t.context.dateMin), o = e(t.context.dateMax);
-			be(n, a, !!(l.getFullYear() && t.context.displayYear - 7 <= l.getFullYear()), !!(o.getFullYear() && t.context.displayYear + 7 >= o.getFullYear()));
+			Me(n, a, !!(l.getFullYear() && t.context.displayYear - 7 <= l.getFullYear()), !!(o.getFullYear() && t.context.displayYear + 7 >= o.getFullYear()));
 		})(n, a, l),
 		week: () => {
 			var e;
-			return null == (e = u(n).weeks) ? void 0 : e.arrows(n, a, l);
+			return null == (e = m(n).weeks) ? void 0 : e.arrows(n, a, l);
 		}
 	}["multiple" === n.context.currentType ? "default" : n.context.currentType]();
 };
-var Me = (e, t) => {
+var Ee = (e, t, n) => String(e.locale).includes("-u-ca-") ? new Date(t, n).toLocaleDateString(e.locale, { year: "numeric" }) : String(t);
+var ke = (e, t) => {
 	let n = e.context.mainElement.querySelectorAll("[data-vc=\"month\"]"), a = e.context.mainElement.querySelectorAll("[data-vc=\"year\"]"), l = new Date(e.context.selectedYear, e.context.selectedMonth, 1);
 	[n, a].forEach((n) => null == n ? void 0 : n.forEach((n, a) => {
 		(!t || t.includes(a)) && ((e, t, n, a, l) => {
-			let o = new Date(a.setFullYear(e.context.selectedYear, e.context.selectedMonth + n)).getFullYear(), r = new Date(a.setMonth(e.context.selectedMonth + n)).getMonth(), i = e.context.locale.months.long[r], s = t.closest("[data-vc=\"column\"]");
-			s && (s.ariaLabel = `${i} ${o}`);
-			let c = {
+			let o = new Date(a.setFullYear(e.context.selectedYear, e.context.selectedMonth + n)).getFullYear(), r = new Date(a.setMonth(e.context.selectedMonth + n)).getMonth(), i = e.context.locale.months.long[r], s = Ee(e, o, r), c = t.closest("[data-vc=\"column\"]");
+			c && (c.ariaLabel = `${i} ${s}`);
+			let d = {
 				month: {
 					id: r,
 					label: i
 				},
 				year: {
 					id: o,
-					label: o
+					label: s
 				}
 			};
-			t.innerText = String(c[l].label), t.dataset[`vc${l.charAt(0).toUpperCase() + l.slice(1)}`] = String(c[l].id), t.ariaLabel = `${e.labels[l]} ${c[l].label}`;
-			let d = {
+			t.innerText = String(d[l].label), t.dataset[`vc${l.charAt(0).toUpperCase() + l.slice(1)}`] = String(d[l].id), t.ariaLabel = `${e.labels[l]} ${d[l].label}`;
+			let u = {
 				month: e.selectionMonthsMode,
 				year: e.selectionYearsMode
-			}, u = !1 === d[l] || "only-arrows" === d[l];
-			u && (t.tabIndex = -1), t.disabled = u;
+			}, m = !1 === u[l] || "only-arrows" === u[l];
+			m && (t.tabIndex = -1), t.disabled = m;
 		})(e, n, a, l, n.dataset.vc);
 	}));
 };
-var we = (e, t, n, a, l) => {
+var Te = (e, t, n, a, l) => {
 	let o = {
 		month: {
 			selected: "data-vc-months-month-selected",
@@ -5139,25 +5158,25 @@ var we = (e, t, n, a, l) => {
 	}[n])) || r.forEach((e) => {
 		var t;
 		e.removeAttribute(o[n].selected), null == (t = e.parentElement) || t.removeAttribute(o[n].aria);
-	}), g(e, o[n].selectedProperty, Number(t.dataset[o[n].value])), Me(e), "year" === n && De(e)), a && (t.setAttribute(o[n].selected, ""), null == (i = t.parentElement) || i.setAttribute(o[n].aria, "true"));
+	}), f(e, o[n].selectedProperty, Number(t.dataset[o[n].value])), ke(e), "year" === n && we(e)), a && (t.setAttribute(o[n].selected, ""), null == (i = t.parentElement) || i.setAttribute(o[n].aria, "true"));
 };
-var Ee = (e, t, n, a, l, o, r, i) => {
+var Ae = (e, t, n, a, l, o, r, i) => {
 	let s = "month" === t ? "months" : "years", c = document.createElement("div");
 	c.className = e.styles[`${s}Cell`], c.setAttribute(`data-vc-${s}`, "cell"), c.role = "gridcell";
 	let d = n.cloneNode(!1);
-	return d.className = e.styles["month" === t ? "monthsMonth" : "yearsYear"], d.innerText = r, d.ariaLabel = i, d.setAttribute(`data-vc-${s}-${t}`, String(o)), l && (d.ariaDisabled = "true"), l && (d.tabIndex = -1), d.disabled = l, c.appendChild(d), we(e, d, t, a === o, !1), c;
+	return d.className = e.styles["month" === t ? "monthsMonth" : "yearsYear"], d.innerText = r, d.ariaLabel = i, d.setAttribute(`data-vc-${s}-${t}`, String(o)), l && (d.ariaDisabled = "true"), l && (d.tabIndex = -1), d.disabled = l, c.appendChild(d), Te(e, d, t, a === o, !1), c;
 };
-var ke = (e, t) => {
+var Ce = (e, t) => {
 	var n, a;
-	return null == (n = null == (a = u(e).months) ? void 0 : a.column(e, t)) ? {
+	return null == (n = null == (a = m(e).months) ? void 0 : a.column(e, t)) ? {
 		currentValue: null,
 		columnID: 0
 	} : n;
 };
-var Te = (t, n) => {
+var Se = (t, n) => {
 	var a;
 	let l = null == n || null == (a = n.closest("[data-vc=\"header\"]")) ? void 0 : a.querySelector("[data-vc=\"year\"]"), o = l ? Number(l.dataset.vcYear) : t.context.selectedYear, r = null != n && n.dataset.vcMonth ? Number(n.dataset.vcMonth) : t.context.selectedMonth;
-	g(t, "currentType", "month"), xe(t, n), Me(t);
+	f(t, "currentType", "month"), De(t, n), ke(t);
 	let i = t.context.mainElement.querySelector("[data-vc=\"months\"]");
 	if (!t.selectionMonthsMode || !i) return;
 	let s = t.monthsToSwitch > 1 ? t.context.locale.months.long.map((e, n) => r - t.monthsToSwitch * n).concat(t.context.locale.months.long.map((e, n) => r + t.monthsToSwitch * n)).filter((e) => e >= 0 && e <= 12) : Array.from(Array(12).keys()), c = document.createElement("button");
@@ -5166,23 +5185,23 @@ var Te = (t, n) => {
 		min: e(t.context.dateMin),
 		max: e(t.context.dateMax),
 		monthCount: t.context.displayMonthsCount - 1,
-		columnID: ke(t, "month").columnID
+		columnID: Ce(t, "month").columnID
 	}), m = t.onCreateMonthEls ? void 0 : u();
 	for (let e = 0; e < 12; e++) {
 		e % 4 == 0 && (d = document.createElement("div"), d.className = t.styles.monthsRow, d.dataset.vcMonths = "row", d.role = "row", i.appendChild(d));
-		let { min: n, max: a, monthCount: l, columnID: p } = null == m ? u() : m, h = Ee(t, "month", c, r, o <= n.getFullYear() && e < n.getMonth() + p || o >= a.getFullYear() && e > a.getMonth() - l + p || o > a.getFullYear() || e !== r && !s.includes(e), e, t.context.locale.months.short[e], t.context.locale.months.long[e]);
+		let { min: n, max: a, monthCount: l, columnID: p } = null == m ? u() : m, h = Ae(t, "month", c, r, o <= n.getFullYear() && e < n.getMonth() + p || o >= a.getFullYear() && e > a.getMonth() - l + p || o > a.getFullYear() || e !== r && !s.includes(e), e, t.context.locale.months.short[e], t.context.locale.months.long[e]);
 		d?.appendChild(h), t.onCreateMonthEls && t.onCreateMonthEls(t, h);
 	}
-	de(t);
+	me(t);
 };
-var Ae = (e) => {
+var $e = (e) => {
 	var t;
 	let n = e.selectedWeekends ? [...e.selectedWeekends] : [], a = [...e.context.locale.weekdays.long].map((t, a) => ({
 		id: a,
 		titleShort: e.context.locale.weekdays.short[a],
 		titleLong: t,
 		isWeekend: n.includes(a)
-	})), l = [...a.slice(e.firstWeekday), ...a.slice(0, e.firstWeekday)], o = null == (t = u(e).weeks) ? void 0 : t.weekday(e), r = document.createElement(o ? "div" : "b");
+	})), l = [...a.slice(e.firstWeekday), ...a.slice(0, e.firstWeekday)], o = null == (t = m(e).weeks) ? void 0 : t.weekday(e), r = document.createElement(o ? "div" : "b");
 	e.context.mainElement.querySelectorAll("[data-vc=\"week\"]").forEach((t) => {
 		l.forEach((n) => {
 			let a = r.cloneNode(!1);
@@ -5190,9 +5209,9 @@ var Ae = (e) => {
 		});
 	});
 };
-var Ce = (t, n) => {
+var Ye = (t, n) => {
 	let a = null != n && n.dataset.vcYear ? Number(n.dataset.vcYear) : t.context.selectedYear;
-	g(t, "currentType", "year"), xe(t, n), Me(t), De(t);
+	f(t, "currentType", "year"), De(t, n), ke(t), we(t);
 	let l = t.context.mainElement.querySelector("[data-vc=\"years\"]");
 	if (!t.selectionYearsMode || !l) return;
 	let o = "multiple" === t.type ? t.context.selectedYear === a ? 0 : 1 : 0, r = document.createElement("button");
@@ -5200,18 +5219,18 @@ var Ce = (t, n) => {
 	let i, s = () => [e(t.context.dateMin).getFullYear(), e(t.context.dateMax).getFullYear()], c = t.onCreateYearEls ? void 0 : s();
 	for (let e = t.context.displayYear - 7; e < t.context.displayYear + 8; e++) {
 		(e - (t.context.displayYear - 7)) % 5 == 0 && (i = document.createElement("div"), i.className = t.styles.yearsRow, i.dataset.vcYears = "row", i.role = "row", l.appendChild(i));
-		let [n, d] = null == c ? s() : c, u = Ee(t, "year", r, a, e < n + o || e > d, e, String(e), String(e));
-		i?.appendChild(u), t.onCreateYearEls && t.onCreateYearEls(t, u);
+		let [n, d] = null == c ? s() : c, u = e < n + o || e > d, m = Ee(t, e, t.context.selectedMonth), p = m.replace(/(\D)(?=[\d元])/, "$1\n"), h = Ae(t, "year", r, a, u, e, p, m);
+		i?.appendChild(h), t.onCreateYearEls && t.onCreateYearEls(t, h);
 	}
-	de(t);
+	me(t);
 };
-var Se = /* @__PURE__ */ new WeakMap();
-var $e = (e) => {
+var Ne = /* @__PURE__ */ new WeakMap();
+var Ie = (e) => {
 	var t, n;
 	let a = "not all" !== window.matchMedia("(prefers-color-scheme)").media;
 	var l, o;
 	if (!a || "system" !== e.selectedTheme) return null == (l = (o = e.context).cleanupSystemTheme) || l.call(o), void (e.context.mainElement.dataset.vcTheme = a ? e.selectedTheme : "light");
-	let r = e.themeAttrDetect.length ? document.querySelector(e.themeAttrDetect) : null, i = e.themeAttrDetect.replace(/^.*\[(.+)\]/g, (e, t) => t), s = Se.get(e);
+	let r = e.themeAttrDetect.length ? document.querySelector(e.themeAttrDetect) : null, i = e.themeAttrDetect.replace(/^.*\[(.+)\]/g, (e, t) => t), s = Ne.get(e);
 	if ((null == s ? void 0 : s.element) === r && s.attr === i) return void s.update();
 	null == (t = (n = e.context).cleanupSystemTheme) || t.call(n);
 	let c, d = window.matchMedia("(prefers-color-scheme: dark)"), u = () => {
@@ -5229,34 +5248,34 @@ var $e = (e) => {
 			attributeFilter: [t]
 		}), () => a.disconnect();
 	})(r, i, u) : void 0;
-	Se.set(e, {
+	Ne.set(e, {
 		element: r,
 		attr: i,
 		update: u
-	}), g(e, "cleanupSystemTheme", () => {
-		m?.(), c?.(), Se.delete(e), g(e, "cleanupSystemTheme", void 0);
+	}), f(e, "cleanupSystemTheme", () => {
+		m?.(), c?.(), Ne.delete(e), f(e, "cleanupSystemTheme", void 0);
 	}), u();
 };
-function Ye(e) {
-	return Ye = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(e) {
+function Le(e) {
+	return Le = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(e) {
 		return typeof e;
 	} : function(e) {
 		return e && "function" == typeof Symbol && e.constructor === Symbol && e !== Symbol.prototype ? "symbol" : typeof e;
-	}, Ye(e);
+	}, Le(e);
 }
-function Ne(e, t, n) {
+function We(e, t, n) {
 	return (t = function(e) {
 		var t = function(e) {
-			if ("object" != Ye(e) || !e) return e;
+			if ("object" != Le(e) || !e) return e;
 			var t = e[Symbol.toPrimitive];
 			if (void 0 !== t) {
 				var n = t.call(e, "string");
-				if ("object" != Ye(n)) return n;
+				if ("object" != Le(n)) return n;
 				throw TypeError("@@toPrimitive must return a primitive value.");
 			}
 			return String(e);
 		}(e);
-		return "symbol" == Ye(t) ? t : t + "";
+		return "symbol" == Le(t) ? t : t + "";
 	}(t)) in e ? Object.defineProperty(e, t, {
 		value: n,
 		enumerable: !0,
@@ -5264,7 +5283,7 @@ function Ne(e, t, n) {
 		writable: !0
 	}) : e[t] = n, e;
 }
-function Ie(e, t) {
+function He(e, t) {
 	var n = Object.keys(e);
 	if (Object.getOwnPropertySymbols) {
 		var a = Object.getOwnPropertySymbols(e);
@@ -5274,19 +5293,19 @@ function Ie(e, t) {
 	}
 	return n;
 }
-function Le(e) {
+function Oe(e) {
 	for (var t = 1; t < arguments.length; t++) {
 		var n = null == arguments[t] ? {} : arguments[t];
-		t % 2 ? Ie(Object(n), !0).forEach(function(t) {
-			Ne(e, t, n[t]);
-		}) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(n)) : Ie(Object(n)).forEach(function(t) {
+		t % 2 ? He(Object(n), !0).forEach(function(t) {
+			We(e, t, n[t]);
+		}) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(n)) : He(Object(n)).forEach(function(t) {
 			Object.defineProperty(e, t, Object.getOwnPropertyDescriptor(n, t));
 		});
 	}
 	return e;
 }
-var We = /* @__PURE__ */ new Map();
-var He = (e, t, n) => {
+var Fe = /* @__PURE__ */ new Map();
+var qe = (e, t, n) => {
 	let a = new Intl.DateTimeFormat(e, {
 		[t]: n,
 		timeZone: "UTC"
@@ -5296,54 +5315,54 @@ var He = (e, t, n) => {
 		var l;
 	});
 };
-var Oe = (e) => {
+var Pe = (e) => {
 	if (e.context.locale.weekdays.short[6] && e.context.locale.weekdays.long[6] && e.context.locale.months.short[11] && e.context.locale.months.long[11]) return;
 	if ("string" != typeof e.locale) {
 		var t, n, a, l;
-		if (!(null != (t = e.locale) && null != (t = t.weekdays) && t.short[6] && null != (n = e.locale) && null != (n = n.weekdays) && n.long[6] && null != (a = e.locale) && null != (a = a.months) && a.short[11] && null != (l = e.locale) && null != (l = l.months) && l.long[11])) throw Error(P);
-		g(e, "locale", Le({}, e.locale));
+		if (!(null != (t = e.locale) && null != (t = t.weekdays) && t.short[6] && null != (n = e.locale) && null != (n = n.weekdays) && n.long[6] && null != (a = e.locale) && null != (a = a.months) && a.short[11] && null != (l = e.locale) && null != (l = l.months) && l.long[11])) throw Error(_);
+		f(e, "locale", Oe({}, e.locale));
 		return;
 	}
-	if ("string" == typeof e.locale && !e.locale.length) throw Error(P);
-	let o = We.get(e.locale);
+	if ("string" == typeof e.locale && !e.locale.length) throw Error(_);
+	let o = Fe.get(e.locale);
 	o || (o = {
 		weekdays: {
-			short: He(e.locale, "weekday", "short"),
-			long: He(e.locale, "weekday", "long")
+			short: qe(e.locale, "weekday", "short"),
+			long: qe(e.locale, "weekday", "long")
 		},
 		months: {
-			short: He(e.locale, "month", "short"),
-			long: He(e.locale, "month", "long")
+			short: qe(e.locale, "month", "short"),
+			long: qe(e.locale, "month", "long")
 		}
-	}, We.size >= 8 && We.delete(We.keys().next().value), We.set(e.locale, o));
+	}, Fe.size >= 8 && Fe.delete(Fe.keys().next().value), Fe.set(e.locale, o));
 	for (let r of ["weekdays", "months"]) for (let t of ["short", "long"]) e.context.locale[r][t].push(...o[r][t]);
 };
-var qe = (e, t = !0) => {
+var Re = (e, t = !0) => {
 	var n;
-	U(e), $e(e), Oe(e), xe(e), Me(e), De(e), null == (n = u(e).time) || n.render(e), {
+	G(e), Ie(e), Pe(e), De(e), ke(e), we(e), null == (n = m(e).time) || n.render(e), {
 		default: () => {
-			Ae(e), ue(e, void 0, !1);
+			$e(e), pe(e, void 0, !1);
 		},
 		multiple: () => {
-			Ae(e), ue(e, void 0, !1);
+			$e(e), pe(e, void 0, !1);
 		},
 		week: () => {
 			var t;
-			null == (t = u(e).weeks) || t.init(e), Ae(e), ue(e, void 0, !1);
+			null == (t = m(e).weeks) || t.init(e), $e(e), pe(e, void 0, !1);
 		},
-		month: () => Te(e),
-		year: () => Ce(e)
-	}[e.context.currentType](), t && Q(e, !0);
+		month: () => Se(e),
+		year: () => Ye(e)
+	}[e.context.currentType](), t && te(e, !0);
 };
-var Fe = (t, n = !1) => {
-	o(t), t.context.mainElement.querySelectorAll("[data-vc-date]").forEach((a) => {
+var _e = (t, n = !1) => {
+	r(t), t.context.mainElement.querySelectorAll("[data-vc-date]").forEach((a) => {
 		let l = a.querySelector("[data-vc-date-btn]"), o = a.dataset.vcDate, r = e(o), i = r.getDay();
-		n && le(t, o, i);
+		n && re(t, o, i);
 		let s = n ? a.dataset.vcDateMonth : "current";
-		"prev" === s && r.setMonth(r.getMonth() + 1, 1), "next" === s && r.setMonth(r.getMonth() - 1, 1), te(t, n ? r.getFullYear() : t.context.selectedYear, a, l, i, o, s);
-	}), de(t);
+		"prev" === s && r.setMonth(r.getMonth() + 1, 1), "next" === s && r.setMonth(r.getMonth() - 1, 1), ae(t, n ? r.getFullYear() : t.context.selectedYear, a, l, i, o, s);
+	}), me(t);
 };
-var Pe = (e) => {
+var je = (e) => {
 	let t = [
 		{
 			container: "[data-vc=\"dates\"]",
@@ -5385,114 +5404,118 @@ var Pe = (e) => {
 			e.preventDefault(), l?.focus();
 		}
 	};
-	return e.context.mainElement.addEventListener("keydown", a), e.context.mainElement.addEventListener("focusin", ce), () => {
-		e.context.mainElement.removeEventListener("keydown", a), e.context.mainElement.removeEventListener("focusin", ce);
+	return e.context.mainElement.addEventListener("keydown", a), e.context.mainElement.addEventListener("focusin", ue), () => {
+		e.context.mainElement.removeEventListener("keydown", a), e.context.mainElement.removeEventListener("focusin", ue);
 	};
 };
-var _e = "[data-vc=\"dates\"]";
-var Re = (e, t) => "next" === e ? t : -t;
-var je = (n) => {
+var ze = "[data-vc=\"dates\"]";
+var Ke = (e, t) => "next" === e ? t : -t;
+var Ue = (n) => {
 	let a = {
-		selector: _e,
+		selector: ze,
 		shift: (a) => ((n, a) => {
 			let l = e(t(new Date(n.context.selectedYear, n.context.selectedMonth, 1)));
-			l.setMonth(l.getMonth() + Re(a, n.monthsToSwitch)), g(n, "selectedMonth", l.getMonth()), g(n, "selectedYear", l.getFullYear());
+			l.setMonth(l.getMonth() + Ke(a, n.monthsToSwitch)), f(n, "selectedMonth", l.getMonth()), f(n, "selectedYear", l.getFullYear());
 		})(n, a),
-		render: (e, t) => ue(n, t)
+		render: (e, t) => pe(n, t)
 	};
 	return {
 		default: a,
 		multiple: a,
 		week: {
-			selector: _e,
+			selector: ze,
 			shift: (e) => {
 				var t;
-				return null == (t = u(n).weeks) ? void 0 : t.shift(n, e);
+				return null == (t = m(n).weeks) ? void 0 : t.shift(n, e);
 			},
-			render: () => ue(n)
+			render: () => pe(n)
 		},
 		year: {
 			selector: "[data-vc=\"years\"]",
-			shift: (e) => g(n, "displayYear", n.context.displayYear + Re(e, 15)),
-			render: (e) => Ce(n, e)
+			shift: (e) => f(n, "displayYear", n.context.displayYear + Ke(e, 15)),
+			render: (e) => Ye(n, e)
 		},
 		month: null
 	}[n.context.currentType];
 };
-var ze = (e, t, n) => {
+var Be = (e, t, n) => {
 	var a;
-	let l = je(e);
+	let l = Ue(e);
 	if (!l) return;
-	let { mainElement: o } = e.context, r = o.contains(w(o).activeElement), i = "multiple" === e.context.currentType ? J(e, !0) : void 0;
-	U(e), l.shift(t);
-	let s = i ? null == (a = u(e).months) ? void 0 : a.rotate(e, i) : void 0;
-	s || (i = void 0), Me(e, s), De(e);
-	let c = u(e).motion;
+	let { mainElement: o } = e.context, r = o.contains(E(o).activeElement), i = "multiple" === e.context.currentType ? ee(e, !0) : void 0;
+	G(e), l.shift(t);
+	let s = i ? null == (a = m(e).months) ? void 0 : a.rotate(e, i) : void 0;
+	s || (i = void 0), ke(e, s), we(e);
+	let c = m(e).motion;
 	c && e.animation ? c.navigate(e, l.selector, t, () => l.render(n, i)) : l.render(n, i), ((e, t, n) => {
 		var a;
 		let { mainElement: l } = e.context;
-		if (!n || l.contains(w(l).activeElement)) return;
+		if (!n || l.contains(E(l).activeElement)) return;
 		let o = l.querySelector(`[data-vc-arrow="${t}"]`);
 		if (o && "hidden" !== o.style.visibility) return o.focus();
 		null == (a = Array.from(l.querySelectorAll("[tabindex=\"0\"]")).find((e) => !e.closest("[data-vc-ghost]"))) || a.focus();
 	})(e, t, r);
 };
-var Ke = (e, t, n) => {
-	let a = t.dataset.vcDate, l = t.closest("[data-vc-date][data-vc-date-selected]"), o = x(e);
-	(!l || o) && g(e, "selectedDates", l ? e.context.selectedDates.filter((e) => e !== a) : n ? [...e.context.selectedDates, a] : [a]);
-};
-var Be = ["month", "year"];
-var Ue = "[data-vc=\"column\"]";
 var Xe = (e, t, n) => {
-	let a = u(e).motion;
+	let a = t.dataset.vcDate, l = t.closest("[data-vc-date][data-vc-date-selected]"), o = b(e);
+	(!l || o) && f(e, "selectedDates", l ? e.context.selectedDates.filter((e) => e !== a) : n ? [...e.context.selectedDates, a] : [a]);
+};
+var Ge = (e) => {
+	var t;
+	return e.inputMode && !0 === (null == (t = e.context.inputElement) ? void 0 : t.matches(":disabled"));
+};
+var Ze = ["month", "year"];
+var Je = "[data-vc=\"column\"]";
+var Ve = (e, t, n) => {
+	let a = m(e).motion;
 	a && e.animation ? a.changeView(e, t, n) : n();
 };
-var Ge = (e, t) => {
+var Qe = (e, t) => {
 	var n;
-	let { columnID: a } = ke(e, e.context.currentType);
-	g(e, "currentType", e.type), Xe(e, a, () => qe(e)), null == (n = e.context.mainElement.querySelector(`[data-vc="${t}"]`)) || n.focus();
+	let { columnID: a } = Ce(e, e.context.currentType);
+	f(e, "currentType", e.type), Ve(e, a, () => Re(e)), null == (n = e.context.mainElement.querySelector(`[data-vc="${t}"]`)) || n.focus();
 };
-var Ze = (e) => {
+var et = (e) => {
 	let t = (t) => {
 		var n, a;
 		((e, t) => {
 			let n = t.target, a = n.closest("[data-vc-arrow]");
-			a && (ze(e, a.dataset.vcArrow, n), e.onClickArrow && e.onClickArrow(e, t));
-		})(e, t), null == (n = u(e).weeks) || n.click(e, t), ((e, t) => {
+			a && (Be(e, a.dataset.vcArrow, n), e.onClickArrow && e.onClickArrow(e, t));
+		})(e, t), null == (n = m(e).weeks) || n.click(e, t), ((e, t) => {
 			let n = t.target, a = n.closest("[data-vc-date-btn]");
 			if (!e.selectionDatesMode || ![
 				"single",
 				"multiple",
 				"multiple-ranged"
-			].includes(e.selectionDatesMode) || !a) return;
+			].includes(e.selectionDatesMode) || !a || Ge(e)) return;
 			let l = a.closest("[data-vc-date]");
 			({
-				single: () => Ke(e, l, !1),
-				multiple: () => Ke(e, l, !0),
-				"multiple-ranged": () => M(e, l)
-			})[e.selectionDatesMode](), e.context.selectedDates && b(e.context.selectedDates), e.onClickDate && e.onClickDate(e, t), e.inputMode && e.context.inputElement && e.context.mainElement && e.onChangeToInput && e.onChangeToInput(e, t);
+				single: () => Xe(e, l, !1),
+				multiple: () => Xe(e, l, !0),
+				"multiple-ranged": () => w(e, l)
+			})[e.selectionDatesMode](), e.context.selectedDates && D(e.context.selectedDates), e.onClickDate && e.onClickDate(e, t), e.inputMode && e.context.inputElement && e.context.mainElement && e.onChangeToInput && e.onChangeToInput(e, t);
 			let o = n.closest("[data-vc-date-month=\"prev\"]"), r = n.closest("[data-vc-date-month=\"next\"]");
 			({
-				prev: () => e.enableMonthChangeOnDayClick ? ze(e, "prev") : Fe(e),
-				next: () => e.enableMonthChangeOnDayClick ? ze(e, "next") : Fe(e),
-				current: () => Fe(e)
+				prev: () => e.enableMonthChangeOnDayClick ? Be(e, "prev") : _e(e),
+				next: () => e.enableMonthChangeOnDayClick ? Be(e, "next") : _e(e),
+				current: () => _e(e)
 			})[o ? "prev" : r ? "next" : "current"]();
 		})(e, t), ((e, t) => {
 			let n = {
 				month: e.selectionMonthsMode,
 				year: e.selectionYearsMode
 			};
-			Be.forEach((a) => {
+			Ze.forEach((a) => {
 				n[a] && t.target && ((e, t, n) => {
 					let a = t.target, l = a.closest(`[data-vc="${n}"]`), o = ((e, t) => {
-						let n = t.closest(Ue);
-						return n ? Array.from(e.context.mainElement.querySelectorAll(Ue)).indexOf(n) : 0;
+						let n = t.closest(Je);
+						return n ? Array.from(e.context.mainElement.querySelectorAll(Je)).indexOf(n) : 0;
 					})(e, a), r = {
-						year: () => Xe(e, o, () => Ce(e, a)),
-						month: () => Xe(e, o, () => Te(e, a))
+						year: () => Ve(e, o, () => Ye(e, a)),
+						month: () => Ve(e, o, () => Se(e, a))
 					};
 					if (l && e.onClickTitle && e.onClickTitle(e, t), l && e.context.currentType !== n) {
-						let t = a.closest(Ue);
+						let t = a.closest(Je);
 						return r[n](), ((e, t, n) => {
 							var a;
 							return null == (a = (null == n ? e.context.mainElement : n).querySelector(`[data-vc-${t}s-${t}][tabindex="0"]`)) ? void 0 : a.focus();
@@ -5503,13 +5526,13 @@ var Ze = (e) => {
 						({
 							year: () => {
 								var t;
-								if ("multiple" === e.type) return null == (t = u(e).months) ? void 0 : t.select(e, "year", a);
-								g(e, "selectedYear", Number(a.dataset.vcYearsYear));
+								if ("multiple" === e.type) return null == (t = m(e).months) ? void 0 : t.select(e, "year", a);
+								f(e, "selectedYear", Number(a.dataset.vcYearsYear));
 							},
 							month: () => {
 								var t;
-								if ("multiple" === e.type) return null == (t = u(e).months) ? void 0 : t.select(e, "month", a);
-								g(e, "selectedMonth", Number(a.dataset.vcMonthsMonth));
+								if ("multiple" === e.type) return null == (t = m(e).months) ? void 0 : t.select(e, "month", a);
+								f(e, "selectedMonth", Number(a.dataset.vcMonthsMonth));
 							}
 						})[n](), {
 							year: () => {
@@ -5520,84 +5543,83 @@ var Ze = (e) => {
 								var n;
 								return null == (n = e.onClickMonth) ? void 0 : n.call(e, e, t);
 							}
-						}[n](), e.context.currentType === e.type ? we(e, a, n, !0, !0) : Ge(e, n);
+						}[n](), e.context.currentType === e.type ? Te(e, a, n, !0, !0) : Qe(e, n);
 					})(e, t, n, i);
 					let s = a.closest("[data-vc=\"grid\"]"), c = a.closest("[data-vc=\"column\"]");
-					(e.context.currentType === n && l || "multiple" === e.type && e.context.currentType === n && s && !c) && Ge(e, n);
+					(e.context.currentType === n && l || "multiple" === e.type && e.context.currentType === n && s && !c) && Qe(e, n);
 				})(e, t, a);
 			});
-		})(e, t), null == (a = u(e).weeks) || a.collapseClick(e, t);
+		})(e, t), null == (a = m(e).weeks) || a.collapseClick(e, t);
 	};
 	return e.context.mainElement.addEventListener("click", t), () => e.context.mainElement.removeEventListener("click", t);
 };
-var Ve = /* @__PURE__ */ new WeakMap();
-var Je = (e, t) => {
-	let a = e[t].map((e) => e instanceof Date ? e.getTime() : e), l = Ve.get(e), o = null == l ? void 0 : l[t];
-	if (o && a.length === o.values.length) {
+var tt = /* @__PURE__ */ new WeakMap();
+var nt = (e, t) => {
+	let n = e[t].map((e) => e instanceof Date ? e.getTime() : e), l = tt.get(e), o = null == l ? void 0 : l[t];
+	if (o && n.length === o.values.length) {
 		let e = 0;
-		for (; e < a.length && a[e] === o.values[e];) e++;
-		if (e === a.length && o.timezone === new Intl.DateTimeFormat().resolvedOptions().timeZone) return o.dates.slice();
+		for (; e < n.length && n[e] === o.values[e];) e++;
+		if (e === n.length && o.timezone === new Intl.DateTimeFormat().resolvedOptions().timeZone) return o.dates.slice();
 	}
-	let r = n(e[t]);
-	if (r.length > 1 && b(r), r.length > 128 && r.length <= 1e4 && a.length <= 1e4) {
-		let n = null == l ? {} : l;
-		n[t] = {
-			values: a,
+	let r = a(e[t]);
+	if (r.length > 1 && D(r), r.length > 128 && r.length <= 1e4 && n.length <= 1e4) {
+		let a = null == l ? {} : l;
+		a[t] = {
+			values: n,
 			dates: r.slice(),
 			timezone: new Intl.DateTimeFormat().resolvedOptions().timeZone
-		}, Ve.set(e, n);
+		}, tt.set(e, a);
 	} else l && delete l[t];
 	return r;
 };
-var Qe = (e, t) => "today" === e ? (() => {
+var at = (e, t) => "today" === e ? (() => {
 	let e = /* @__PURE__ */ new Date();
 	/* @__PURE__ */
 	return (/* @__PURE__ */ new Date(e.getTime() - 6e4 * e.getTimezoneOffset())).toISOString().substring(0, 10);
-})() : e instanceof Date || "number" == typeof e || "string" == typeof e ? n([e])[0] : t;
-var et = (e, t, n) => {
-	g(e, "selectedMonth", t), g(e, "selectedYear", n), g(e, "displayYear", n);
+})() : e instanceof Date || "number" == typeof e || "string" == typeof e ? a([e])[0] : t;
+var lt = (e, t, n) => {
+	f(e, "selectedMonth", t), f(e, "selectedYear", n), f(e, "displayYear", n);
 };
-var tt = (t) => {
-	var a, l;
+var ot = (t) => {
+	var n, l;
 	if (t.enableCollapse && !["default", "week"].includes(t.type)) throw Error("The «enableCollapse» parameter is only supported by the «default» and «week» calendar types.");
-	g(t, "currentType", t.type), ((e) => {
+	f(t, "currentType", t.type), ((e) => {
 		if ("multiple" === e.type && (e.displayMonthsCount <= 1 || e.displayMonthsCount > 12) || "multiple" !== e.type && e.displayMonthsCount > 1) throw Error("For the «multiple» calendar type, the «displayMonthsCount» parameter can have a value from 2 to 12, and for all others it cannot be greater than 1.");
-		g(e, "displayMonthsCount", e.displayMonthsCount ? e.displayMonthsCount : "multiple" === e.type ? 2 : 1);
+		f(e, "displayMonthsCount", e.displayMonthsCount ? e.displayMonthsCount : "multiple" === e.type ? 2 : 1);
 	})(t), ((t) => {
 		var n, a, l;
-		let o = Qe(t.dateMin, t.dateMin), r = Qe(t.dateMax, t.dateMax), i = Qe(t.displayDateMin, o), s = Qe(t.displayDateMax, r);
-		if (g(t, "dateToday", Qe(t.dateToday, t.dateToday)), g(t, "displayDateMin", i ? e(o) >= e(i) ? o : i : o), g(t, "displayDateMax", s ? e(r) <= e(s) ? r : s : r), g(t, "displayDateMin", t.disableDatesPast && !t.disableAllDates && e(i) < e(t.context.dateToday) || t.disableAllDates ? t.context.dateToday : i), g(t, "displayDateMax", t.disableAllDates ? t.context.dateToday : s), g(t, "disableDates", t.disableDates[0] && !t.disableAllDates ? Je(t, "disableDates") : t.disableAllDates ? [t.context.displayDateMin] : []), g(t, "enableDates", t.enableDates[0] ? Je(t, "enableDates") : []), null != (n = t.context.enableDates) && n[0] && null != (a = t.context.disableDates) && a[0]) {
+		let o = at(t.dateMin, t.dateMin), r = at(t.dateMax, t.dateMax), i = at(t.displayDateMin, o), s = at(t.displayDateMax, r);
+		if (f(t, "dateToday", at(t.dateToday, t.dateToday)), f(t, "displayDateMin", i ? e(o) >= e(i) ? o : i : o), f(t, "displayDateMax", s ? e(r) <= e(s) ? r : s : r), f(t, "displayDateMin", t.disableDatesPast && !t.disableAllDates && e(i) < e(t.context.dateToday) || t.disableAllDates ? t.context.dateToday : i), f(t, "displayDateMax", t.disableAllDates ? t.context.dateToday : s), f(t, "disableDates", t.disableDates[0] && !t.disableAllDates ? nt(t, "disableDates") : t.disableAllDates ? [t.context.displayDateMin] : []), f(t, "enableDates", t.enableDates[0] ? nt(t, "enableDates") : []), null != (n = t.context.enableDates) && n[0] && null != (a = t.context.disableDates) && a[0]) {
 			let e = new Set(t.context.enableDates);
-			g(t, "disableDates", t.context.disableDates.filter((t) => !e.has(t)));
+			f(t, "disableDates", t.context.disableDates.filter((t) => !e.has(t)));
 		}
-		null != (l = t.context.enableDates) && l[0] && t.disableAllDates && (g(t, "displayDateMin", t.context.enableDates[0]), g(t, "displayDateMax", t.context.enableDates[t.context.enableDates.length - 1])), g(t, "dateMin", t.displayDisabledDates ? o : t.context.displayDateMin), g(t, "dateMax", t.displayDisabledDates ? r : t.context.displayDateMax);
+		null != (l = t.context.enableDates) && l[0] && t.disableAllDates && (f(t, "displayDateMin", t.context.enableDates[0]), f(t, "displayDateMax", t.context.enableDates[t.context.enableDates.length - 1])), f(t, "dateMin", t.displayDisabledDates ? o : t.context.displayDateMin), f(t, "dateMax", t.displayDisabledDates ? r : t.context.displayDateMax);
 	})(t), ((t) => {
-		var a;
-		if (t.enableJumpToSelectedDate && null != (a = t.selectedDates) && a[0] && void 0 === t.selectedMonth && void 0 === t.selectedYear) {
-			let a = e(n(t.selectedDates)[0]);
-			et(t, a.getMonth(), a.getFullYear());
+		var n;
+		if (t.enableJumpToSelectedDate && null != (n = t.selectedDates) && n[0] && void 0 === t.selectedMonth && void 0 === t.selectedYear) {
+			let n = e(a(t.selectedDates)[0]);
+			lt(t, n.getMonth(), n.getFullYear());
 			return;
 		}
 		if (((t) => {
-			let a = (e) => {
+			let n = t.context.dateToday, l = (e) => {
 				let n = new Date(e);
-				et(t, n.getMonth(), n.getFullYear());
+				lt(t, n.getMonth(), n.getFullYear());
 			};
-			return t.displayDateMin && "today" !== t.displayDateMin && (l = t.displayDateMin, o = /* @__PURE__ */ new Date(), new Date(l).getTime() > o.getTime()) ? (a(e(Qe(t.selectedDates.length && t.selectedDates[0] ? n(t.selectedDates)[0] : t.displayDateMin, t.displayDateMin))), !0) : !(!t.displayDateMax || "today" === t.displayDateMax || !((e, t) => new Date(e).getTime() < t.getTime())(t.displayDateMax, /* @__PURE__ */ new Date()) || (a(e(Qe(t.selectedDates.length && t.selectedDates[0] ? n(t.selectedDates)[0] : t.displayDateMax, t.displayDateMax))), 0));
-			var l, o;
+			return t.displayDateMin && "today" !== t.displayDateMin && at(t.displayDateMin, n) > n ? (l(e(at(t.selectedDates.length && t.selectedDates[0] ? a(t.selectedDates)[0] : t.displayDateMin, t.displayDateMin))), !0) : !!(t.displayDateMax && "today" !== t.displayDateMax && at(t.displayDateMax, n) < n) && (l(e(at(t.selectedDates.length && t.selectedDates[0] ? a(t.selectedDates)[0] : t.displayDateMax, t.displayDateMax))), !0);
 		})(t)) return;
 		let l = void 0 !== t.selectedMonth && Number(t.selectedMonth) >= 0 && Number(t.selectedMonth) < 12, o = void 0 !== t.selectedYear && Number(t.selectedYear) >= 0 && Number(t.selectedYear) <= 9999;
-		et(t, l ? Number(t.selectedMonth) : e(t.context.dateToday).getMonth(), o ? Number(t.selectedYear) : e(t.context.dateToday).getFullYear());
+		lt(t, l ? Number(t.selectedMonth) : e(t.context.dateToday).getMonth(), o ? Number(t.selectedYear) : e(t.context.dateToday).getFullYear());
 	})(t), ((e) => {
 		var t;
-		g(e, "selectedDates", null != (t = e.selectedDates) && t[0] ? n(e.selectedDates) : []);
-	})(t), null == (a = u(t).weeks) || a.init(t), null == (l = u(t).time) || l.init(t);
+		f(e, "selectedDates", null != (t = e.selectedDates) && t[0] ? a(e.selectedDates) : []);
+	})(t), null == (n = m(t).weeks) || n.init(t), null == (l = m(t).time) || l.init(t);
 };
-var nt = (e, { year: t, month: n, dates: a, time: l, locale: o }, r = !0, i) => {
-	var s, c, d, m;
-	U(e);
-	let p = u(e);
-	null == (s = p.motion) || s.reset(e), null == (c = p.time) || c.destroy(e), null == (d = p.annotations) || d.destroy(e), D(e);
+var rt = (e, { year: t, month: n, dates: a, time: l, locale: o }, r = !0, i) => {
+	var s, c, d, u;
+	G(e);
+	let p = m(e);
+	null == (s = p.motion) || s.reset(e), null == (c = p.time) || c.destroy(e), null == (d = p.annotations) || d.destroy(e), M(e);
 	let h = {
 		year: e.selectedYear,
 		month: e.selectedMonth,
@@ -5605,7 +5627,7 @@ var nt = (e, { year: t, month: n, dates: a, time: l, locale: o }, r = !0, i) => 
 		time: e.selectedTime
 	};
 	var v;
-	e.selectedYear = t ? h.year : e.context.selectedYear, e.selectedMonth = n ? h.month : e.context.selectedMonth, e.selectedTime = l ? h.time : e.context.selectedTime, e.selectedDates = "only-first" === a && null != (m = e.context.selectedDates) && m[0] ? [e.context.selectedDates[0]] : !0 === a ? h.dates : e.context.selectedDates, o && g(e, "locale", {
+	e.selectedYear = t ? h.year : e.context.selectedYear, e.selectedMonth = n ? h.month : e.context.selectedMonth, e.selectedTime = l ? h.time : e.context.selectedTime, e.selectedDates = "only-first" === a && null != (u = e.context.selectedDates) && u[0] ? [e.context.selectedDates[0]] : !0 === a ? h.dates : e.context.selectedDates, o && f(e, "locale", {
 		months: {
 			short: [],
 			long: []
@@ -5614,11 +5636,11 @@ var nt = (e, { year: t, month: n, dates: a, time: l, locale: o }, r = !0, i) => 
 			short: [],
 			long: []
 		}
-	}), tt(e), r && (i && Oe(e), i && i.structure === Z(e) ? ($e(e), null == (v = p.time) || v.render(e), Fe(e, !0)) : qe(e, !1)), e.selectedYear = h.year, e.selectedMonth = h.month, e.selectedDates = h.dates, e.selectedTime = h.time, "multiple-ranged" === e.selectionDatesMode && M(e, null, !!a), r && Q(e, !0);
+	}), ot(e), r && (i && Pe(e), i && i.structure === V(e) ? (Ie(e), null == (v = p.time) || v.render(e), _e(e, !0)) : Re(e, !1)), e.selectedYear = h.year, e.selectedMonth = h.month, e.selectedDates = h.dates, e.selectedTime = h.time, "multiple-ranged" === e.selectionDatesMode && w(e, null, !!a), r && te(e, !0);
 };
-var at = (e, t, n) => {
-	if (!e.context.isInit) throw Error(F);
-	m(e), nt(e, Le(Le({}, {
+var it = (e, t, n) => {
+	if (!e.context.isInit) throw Error(R);
+	p(e), rt(e, Oe(Oe({}, {
 		year: !0,
 		month: !0,
 		dates: !0,
@@ -5626,7 +5648,7 @@ var at = (e, t, n) => {
 		locale: !0
 	}), t), !(e.inputMode && !e.context.inputModeInit), n), e.onUpdate && e.onUpdate(e);
 };
-var lt = [
+var st = [
 	"extensions",
 	"context",
 	"init",
@@ -5637,14 +5659,14 @@ var lt = [
 	"set",
 	"queryAndMemoize"
 ];
-var ot = (e, t, n = !0) => {
+var ct = (e, t, n = !0) => {
 	let a = Object.keys(t);
 	for (let l = 0; l < a.length; l++) {
 		let o = a[l];
-		"__proto__" !== o && "constructor" !== o && "prototype" !== o && (n && lt.includes(String(o)) || ("object" != typeof e[o] || null === e[o] || "object" != typeof t[o] || null === t[o] || t[o] instanceof Date || Array.isArray(t[o]) ? void 0 !== t[o] && (e[o] = t[o]) : ot(e[o], t[o], !1)));
+		"__proto__" !== o && "constructor" !== o && "prototype" !== o && (n && st.includes(String(o)) || ("object" != typeof e[o] || null === e[o] || "object" != typeof t[o] || null === t[o] || t[o] instanceof Date || Array.isArray(t[o]) ? void 0 !== t[o] && (e[o] = t[o]) : ct(e[o], t[o], !1)));
 	}
 };
-var rt = {
+var dt = {
 	application: "Calendar",
 	navigation: "Calendar Navigation",
 	arrowNext: {
@@ -5673,7 +5695,7 @@ var rt = {
 	rangeMinute: "Slider for selecting minutes",
 	btnKeeping: "Switch AM/PM, current position:"
 };
-var it = {
+var ut = {
 	calendar: "vc",
 	controls: "vc-controls",
 	grid: "vc-grid",
@@ -5716,21 +5738,21 @@ var it = {
 	timeRanges: "vc-time__ranges",
 	timeRange: "vc-time__range"
 };
-var st = class {
+var mt = class {
 	constructor() {
-		Ne(this, "type", "default"), Ne(this, "inputMode", !1), Ne(this, "openOnFocus", !0), Ne(this, "positionToInput", "left"), Ne(this, "animation", !1), Ne(this, "firstWeekday", 1), Ne(this, "monthsToSwitch", 1), Ne(this, "themeAttrDetect", "html[data-theme]"), Ne(this, "locale", "en"), Ne(this, "dateToday", "today"), Ne(this, "dateMin", "1970-01-01"), Ne(this, "dateMax", "2470-12-31"), Ne(this, "displayDateMin", void 0), Ne(this, "displayDateMax", void 0), Ne(this, "displayDatesOutside", !0), Ne(this, "displayDisabledDates", !1), Ne(this, "displayMonthsCount", void 0), Ne(this, "disableDates", []), Ne(this, "disableAllDates", !1), Ne(this, "disableDatesPast", !1), Ne(this, "disableDatesGaps", !1), Ne(this, "disableWeekdays", []), Ne(this, "disableToday", !1), Ne(this, "enableDates", []), Ne(this, "enableEdgeDatesOnly", !0), Ne(this, "enableDateToggle", !0), Ne(this, "enableWeekNumbers", !1), Ne(this, "enableMonthChangeOnDayClick", !0), Ne(this, "enableJumpToSelectedDate", !1), Ne(this, "enableCollapse", !1), Ne(this, "enableSwipe", !1), Ne(this, "selectionDatesMode", "single"), Ne(this, "selectionMonthsMode", !0), Ne(this, "selectionYearsMode", !0), Ne(this, "selectionTimeMode", !1), Ne(this, "selectedDates", []), Ne(this, "selectedMonth", void 0), Ne(this, "selectedYear", void 0), Ne(this, "selectedHolidays", []), Ne(this, "selectedWeekends", [0, 6]), Ne(this, "selectedTime", void 0), Ne(this, "selectedTheme", "system"), Ne(this, "timeMinHour", 0), Ne(this, "timeMaxHour", 23), Ne(this, "timeMinMinute", 0), Ne(this, "timeMaxMinute", 59), Ne(this, "timeControls", "all"), Ne(this, "timeStepHour", 1), Ne(this, "timeStepMinute", 1), Ne(this, "sanitizerHTML", z), Ne(this, "onClickDate", void 0), Ne(this, "onClickWeekDay", void 0), Ne(this, "onClickWeekNumber", void 0), Ne(this, "onClickTitle", void 0), Ne(this, "onClickMonth", void 0), Ne(this, "onClickYear", void 0), Ne(this, "onClickArrow", void 0), Ne(this, "onChangeTime", void 0), Ne(this, "onChangeToInput", void 0), Ne(this, "onCreateDateRangeTooltip", void 0), Ne(this, "onCreateDateEls", void 0), Ne(this, "onCreateMonthEls", void 0), Ne(this, "onCreateYearEls", void 0), Ne(this, "onInit", void 0), Ne(this, "onUpdate", void 0), Ne(this, "onDestroy", void 0), Ne(this, "onShow", void 0), Ne(this, "onHide", void 0), Ne(this, "popups", {}), Ne(this, "labels", Le(Le({}, rt), {}, {
-			arrowNext: Le({}, rt.arrowNext),
-			arrowPrev: Le({}, rt.arrowPrev)
-		})), Ne(this, "layouts", {
+		We(this, "type", "default"), We(this, "inputMode", !1), We(this, "openOnFocus", !0), We(this, "positionToInput", "left"), We(this, "animation", !1), We(this, "firstWeekday", 1), We(this, "monthsToSwitch", 1), We(this, "themeAttrDetect", "html[data-theme]"), We(this, "locale", "en"), We(this, "dateToday", "today"), We(this, "dateMin", "1970-01-01"), We(this, "dateMax", "2470-12-31"), We(this, "displayDateMin", void 0), We(this, "displayDateMax", void 0), We(this, "displayDatesOutside", !0), We(this, "displayDisabledDates", !1), We(this, "displayMonthsCount", void 0), We(this, "disableDates", []), We(this, "disableAllDates", !1), We(this, "disableDatesPast", !1), We(this, "disableDatesGaps", !1), We(this, "disableWeekdays", []), We(this, "disableToday", !1), We(this, "enableDates", []), We(this, "enableEdgeDatesOnly", !0), We(this, "enableDateToggle", !0), We(this, "enableWeekNumbers", !1), We(this, "enableMonthChangeOnDayClick", !0), We(this, "enableJumpToSelectedDate", !1), We(this, "enableCollapse", !1), We(this, "enableSwipe", !1), We(this, "selectionDatesMode", "single"), We(this, "selectionMonthsMode", !0), We(this, "selectionYearsMode", !0), We(this, "selectionTimeMode", !1), We(this, "selectedDates", []), We(this, "selectedMonth", void 0), We(this, "selectedYear", void 0), We(this, "selectedHolidays", []), We(this, "selectedWeekends", [0, 6]), We(this, "selectedTime", void 0), We(this, "selectedTheme", "system"), We(this, "timeMinHour", 0), We(this, "timeMaxHour", 23), We(this, "timeMinMinute", 0), We(this, "timeMaxMinute", 59), We(this, "timeControls", "all"), We(this, "timeStepHour", 1), We(this, "timeStepMinute", 1), We(this, "sanitizerHTML", U), We(this, "onClickDate", void 0), We(this, "onClickWeekDay", void 0), We(this, "onClickWeekNumber", void 0), We(this, "onClickTitle", void 0), We(this, "onClickMonth", void 0), We(this, "onClickYear", void 0), We(this, "onClickArrow", void 0), We(this, "onChangeTime", void 0), We(this, "onChangeToInput", void 0), We(this, "onCreateDateRangeTooltip", void 0), We(this, "onCreateDateEls", void 0), We(this, "onCreateMonthEls", void 0), We(this, "onCreateYearEls", void 0), We(this, "onInit", void 0), We(this, "onUpdate", void 0), We(this, "onDestroy", void 0), We(this, "onShow", void 0), We(this, "onHide", void 0), We(this, "popups", {}), We(this, "labels", Oe(Oe({}, dt), {}, {
+			arrowNext: Oe({}, dt.arrowNext),
+			arrowPrev: Oe({}, dt.arrowPrev)
+		})), We(this, "layouts", {
 			default: "",
 			multiple: "",
 			month: "",
 			year: "",
 			week: ""
-		}), Ne(this, "styles", Le({}, it));
+		}), We(this, "styles", Oe({}, ut));
 	}
 };
-var pt = (e, t) => {
+var gt = (e, t) => {
 	var n;
 	if ("multiple" !== e.type) return {
 		currentValue: null,
@@ -5742,30 +5764,30 @@ var pt = (e, t) => {
 		columnID: Math.max(l, 0)
 	};
 };
-var ht = (e, t, n) => {
-	let { currentValue: a, columnID: l } = pt(e, t);
+var ft = (e, t, n) => {
+	let { currentValue: a, columnID: l } = gt(e, t);
 	return "month" === e.context.currentType && l >= 0 ? n - l : "year" === e.context.currentType && e.context.selectedYear !== a ? n - 1 : n;
 };
-var vt = /* @__PURE__ */ Object.freeze({
+var xt = /* @__PURE__ */ Object.freeze({
 	name: "months",
-	layout: (e) => `\n  <div class="${_(e.styles.controls)}" data-vc="controls" role="group" aria-label="${_(e.labels.navigation)}">\n    <#ArrowPrev [month] />\n    <#ArrowNext [month] />\n  </div>\n  <div class="${_(e.styles.grid)}" data-vc="grid">\n    <#Multiple>\n      <div class="${_(e.styles.column)}" data-vc="column" role="group">\n        <div class="${_(e.styles.header)}" data-vc="header">\n          <div class="${_(e.styles.headerContent)}" data-vc-header="content" aria-live="polite" aria-atomic="true">\n            <#Month />\n            <#Year />\n          </div>\n        </div>\n        <div class="${_(e.styles.wrapper)}" data-vc="wrapper">\n          <#WeekNumbers />\n          <div class="${_(e.styles.content)}" data-vc="content" role="grid">\n            <#Week />\n            <#Dates />\n          </div>\n        </div>\n      </div>\n    <#/Multiple>\n    <#DateRangeTooltip />\n  </div>\n  <#ControlTime />\n`,
+	layout: (e) => `\n  <div class="${j(e.styles.controls)}" data-vc="controls" role="group" aria-label="${j(e.labels.navigation)}">\n    <#ArrowPrev [month] />\n    <#ArrowNext [month] />\n  </div>\n  <div class="${j(e.styles.grid)}" data-vc="grid">\n    <#Multiple>\n      <div class="${j(e.styles.column)}" data-vc="column" role="group">\n        <div class="${j(e.styles.header)}" data-vc="header">\n          <div class="${j(e.styles.headerContent)}" data-vc-header="content" aria-live="polite" aria-atomic="true">\n            <#Month />\n            <#Year />\n          </div>\n        </div>\n        <div class="${j(e.styles.wrapper)}" data-vc="wrapper">\n          <#WeekNumbers />\n          <div class="${j(e.styles.content)}" data-vc="content" role="grid">\n            <#Week />\n            <#Dates />\n          </div>\n        </div>\n      </div>\n    <#/Multiple>\n    <#DateRangeTooltip />\n  </div>\n  <#ControlTime />\n`,
 	render: (e, t) => {
 		var n;
-		if ("multiple" === e.context.currentType) return null == (n = u(e).time) || n.destroy(e), e.context.mainElement.innerHTML = e.sanitizerHTML(((e, t) => t.replace(RegExp("<#Multiple>(.*?)<#\\/Multiple>", "gs"), (t, n) => {
+		if ("multiple" === e.context.currentType) return null == (n = m(e).time) || n.destroy(e), e.context.mainElement.innerHTML = e.sanitizerHTML(((e, t) => t.replace(RegExp("<#Multiple>(.*?)<#\\/Multiple>", "gs"), (t, n) => {
 			let a = Array(e.context.displayMonthsCount).fill(n).join("");
 			return e.sanitizerHTML(a);
-		}).replace(/[\n\t]/g, ""))(e, fe(e, e.layouts.multiple))), !0;
+		}).replace(/[\n\t]/g, ""))(e, be(e, e.layouts.multiple))), !0;
 		if ("multiple" !== e.type || !t) return !1;
 		let a = e.context.mainElement.querySelector("[data-vc=\"controls\"]"), l = e.context.mainElement.querySelector("[data-vc=\"grid\"]"), o = t.closest("[data-vc=\"column\"]");
-		return a && a.remove(), l && (l.dataset.vcGrid = "hidden"), o && (o.dataset.vcColumn = e.context.currentType), o && (o.innerHTML = e.sanitizerHTML(fe(e, e.layouts[e.context.currentType]))), !0;
+		return a && a.remove(), l && (l.dataset.vcGrid = "hidden"), o && (o.dataset.vcColumn = e.context.currentType), o && (o.innerHTML = e.sanitizerHTML(be(e, e.layouts[e.context.currentType]))), !0;
 	},
-	column: pt,
+	column: gt,
 	select: (t, n, a) => "month" === n ? ((t, n) => {
-		let a = n.closest("[data-vc-column=\"month\"]").querySelector("[data-vc=\"year\"]"), l = ht(t, "month", Number(n.dataset.vcMonthsMonth)), o = Number(a.dataset.vcYear), r = e(t.context.dateMin), i = e(t.context.dateMax), s = l < r.getMonth() && o <= r.getFullYear(), c = l > i.getMonth() && o >= i.getFullYear();
-		g(t, "selectedYear", o), g(t, "selectedMonth", s ? r.getMonth() : c ? i.getMonth() : l);
+		let a = n.closest("[data-vc-column=\"month\"]").querySelector("[data-vc=\"year\"]"), l = ft(t, "month", Number(n.dataset.vcMonthsMonth)), o = Number(a.dataset.vcYear), r = e(t.context.dateMin), i = e(t.context.dateMax), s = l < r.getMonth() && o <= r.getFullYear(), c = l > i.getMonth() && o >= i.getFullYear();
+		f(t, "selectedYear", o), f(t, "selectedMonth", s ? r.getMonth() : c ? i.getMonth() : l);
 	})(t, a) : ((t, n) => {
-		let a = ht(t, "year", Number(n.dataset.vcYearsYear)), l = e(t.context.dateMin), o = e(t.context.dateMax), r = t.context.displayMonthsCount - 1, { columnID: i } = pt(t, "year"), s = t.context.selectedMonth < l.getMonth() && a <= l.getFullYear(), c = t.context.selectedMonth > o.getMonth() - r + i && a >= o.getFullYear(), d = a < l.getFullYear(), u = a > o.getFullYear(), m = s || d ? l.getFullYear() : c || u ? o.getFullYear() : a, p = s || d ? l.getMonth() : c || u ? o.getMonth() - r + i : t.context.selectedMonth;
-		g(t, "selectedYear", m), g(t, "selectedMonth", p);
+		let a = ft(t, "year", Number(n.dataset.vcYearsYear)), l = e(t.context.dateMin), o = e(t.context.dateMax), r = t.context.displayMonthsCount - 1, { columnID: i } = gt(t, "year"), s = t.context.selectedMonth < l.getMonth() && a <= l.getFullYear(), c = t.context.selectedMonth > o.getMonth() - r + i && a >= o.getFullYear(), d = a < l.getFullYear(), u = a > o.getFullYear(), m = s || d ? l.getFullYear() : c || u ? o.getFullYear() : a, p = s || d ? l.getMonth() : c || u ? o.getMonth() - r + i : t.context.selectedMonth;
+		f(t, "selectedYear", m), f(t, "selectedMonth", p);
 	})(t, a),
 	rotate: (e, t) => {
 		var n;
@@ -5790,15 +5812,15 @@ var vt = /* @__PURE__ */ Object.freeze({
 		return r;
 	}
 });
-var on = class e extends st {
+var dn = class e extends mt {
 	constructor(t, n) {
 		var a;
-		super(), Ne(this, "extensions", void 0), Ne(this, "init", () => ((e) => {
+		super(), We(this, "extensions", void 0), We(this, "init", () => ((e) => {
 			var t;
 			if (e.context.isInit) throw Error("The calendar has already been initialized, calling init() again is not allowed. Create a new Calendar instance instead.");
-			if (m(e), g(e, "originalElement", e.context.mainElement.cloneNode(!0)), g(e, "isInit", !0), e.inputMode) {
+			if (p(e), f(e, "originalElement", e.context.mainElement.cloneNode(!0)), f(e, "isInit", !0), e.inputMode) {
 				let t = ((e) => {
-					g(e, "inputElement", e.context.mainElement);
+					f(e, "inputElement", e.context.mainElement);
 					let t = e.context.inputElement;
 					[
 						"input",
@@ -5806,28 +5828,28 @@ var on = class e extends st {
 						"textarea"
 					].includes(t.localName) && (t.setAttribute("aria-haspopup", "dialog"), ("button" === t.localName || "combobox" === t.getAttribute("role")) && t.setAttribute("aria-expanded", "false"));
 					let n = () => {
-						e.context.inputModeInit ? O(e) : ((e) => {
+						e.context.inputModeInit ? q(e) : ((e) => {
 							var t;
 							let n = document.createElement("div");
 							n.className = e.styles.calendar, n.dataset.vc = "calendar", n.dataset.vcInput = "", n.dataset.vcCalendarHidden = "", Object.assign(n.style, {
 								left: "0",
 								top: "0"
-							}), S(n);
-							let a = w(e.context.mainElement), l = a === document ? document.body : a;
-							g(e, "inputModeInit", !0), g(e, "isShowInInputMode", !1), g(e, "mainElement", n), l.appendChild(e.context.mainElement), nt(e, {
+							}), $(n);
+							let a = E(e.context.mainElement), l = a === document ? document.body : a;
+							f(e, "inputModeInit", !0), f(e, "isShowInInputMode", !1), f(e, "mainElement", n), l.appendChild(e.context.mainElement), rt(e, {
 								year: !0,
 								month: !0,
 								dates: !0,
 								time: !0,
 								locale: !0
-							}), O(e), e.onInit && e.onInit(e), e.context.isDestroyed || (Pe(e), null == (t = u(e).motion) || t.bind(e), Ze(e));
+							}), q(e), e.onInit && e.onInit(e), e.context.isDestroyed || (je(e), null == (t = m(e).motion) || t.bind(e), et(e));
 						})(e);
 					};
 					e.context.inputElement.addEventListener("click", n);
 					let a = "function" == typeof e.openOnFocus || !0 === e.openOnFocus, l = () => {
-						((e) => E.has(e))(e) ? ((e) => {
-							E.delete(e);
-						})(e) : ((e) => f(e, e.openOnFocus))(e) && n();
+						((e) => k.has(e))(e) ? ((e) => {
+							k.delete(e);
+						})(e) : ((e) => x(e, e.openOnFocus))(e) && n();
 					};
 					a && e.context.inputElement.addEventListener("focus", l);
 					let o = (t) => {
@@ -5838,39 +5860,38 @@ var on = class e extends st {
 							"ArrowRight"
 						].includes(t.key);
 						(n || a) && ((t) => {
-							var n;
-							if (!e.context.isShowInInputMode || w(e.context.mainElement).activeElement !== e.context.inputElement) return !1;
-							let a = (e) => e.tabIndex >= 0 && !e.hasAttribute("disabled") && "true" !== e.getAttribute("aria-disabled"), l = null == (n = document.createTreeWalker(e.context.mainElement, NodeFilter.SHOW_ELEMENT, { acceptNode: (e) => a(e) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP }).nextNode()) ? a(e.context.mainElement) ? e.context.mainElement : null : n;
-							!l || l.tabIndex < 0 || (t.preventDefault(), l.focus());
+							if (!e.context.isShowInInputMode || E(e.context.mainElement).activeElement !== e.context.inputElement) return !1;
+							let n = N(e.context.mainElement)[0];
+							n && (t.preventDefault(), n.focus());
 						})(t);
 					};
 					return e.context.inputElement.addEventListener("keydown", o), () => {
 						t.removeEventListener("click", n), a && t.removeEventListener("focus", l), t.removeEventListener("keydown", o);
 					};
 				})(e);
-				return g(e, "cleanupInput", t), t;
+				return f(e, "cleanupInput", t), t;
 			}
-			if (tt(e), qe(e), "multiple-ranged" === e.selectionDatesMode && 1 === e.context.selectedDates.length && (M(e, null), Fe(e)), e.onInit && e.onInit(e), !e.context.isDestroyed) return Pe(e), null == (t = u(e).motion) || t.bind(e), Ze(e);
-		})(this)), Ne(this, "update", (e) => at(this, e)), Ne(this, "destroy", () => {
+			if (ot(e), Re(e), "multiple-ranged" === e.selectionDatesMode && 1 === e.context.selectedDates.length && (w(e, null), _e(e)), e.onInit && e.onInit(e), !e.context.isDestroyed) return je(e), null == (t = m(e).motion) || t.bind(e), et(e);
+		})(this)), We(this, "update", (e) => it(this, e)), We(this, "destroy", () => {
 			let t = this.inputMode ? this.context.inputElement : this.context.mainElement;
 			if (((e) => {
-				var t, n, a, o, r, i, s, c;
-				if (!e.context.isInit) throw Error(F);
+				var t, n, a, l, r, i, s, c;
+				if (!e.context.isInit) throw Error(R);
 				if (e.context.isDestroyed) throw Error("The calendar has already been destroyed, calling destroy() again is not allowed.");
-				B(e);
-				let d = u(e);
-				var m, p, h, v, y;
-				null == (t = d.motion) || t.destroy(e), null == (n = d.time) || n.destroy(e), null == (a = d.annotations) || a.destroy(e), D(e), ((e) => {
-					l.delete(e);
-				})(e), H(e), null == (o = (r = e.context).cleanupInput) || o.call(r), g(e, "cleanupInput", void 0), null == (i = e.context.cleanupHandlers) || i.forEach((e) => e()), g(e, "cleanupHandlers", []), g(e, "isShowInInputMode", !1), null == (s = (c = e.context).cleanupSystemTheme) || s.call(c), e.inputMode ? (e.context.mainElement !== e.context.inputElement && (null == (h = e.context.mainElement.parentElement) || h.removeChild(e.context.mainElement)), null == (m = e.context.inputElement) || null == (p = m.replaceWith) || p.call(m, e.context.originalElement), g(e, "inputElement", void 0)) : null == (v = (y = e.context.mainElement).replaceWith) || v.call(y, e.context.originalElement), g(e, "mainElement", e.context.originalElement), g(e, "isDestroyed", !0), e.onDestroy && e.onDestroy(e);
+				X(e);
+				let d = m(e);
+				var u, p, h, v, y;
+				null == (t = d.motion) || t.destroy(e), null == (n = d.time) || n.destroy(e), null == (a = d.annotations) || a.destroy(e), M(e), ((e) => {
+					o.delete(e);
+				})(e), F(e), null == (l = (r = e.context).cleanupInput) || l.call(r), f(e, "cleanupInput", void 0), null == (i = e.context.cleanupHandlers) || i.forEach((e) => e()), f(e, "cleanupHandlers", []), f(e, "isShowInInputMode", !1), null == (s = (c = e.context).cleanupSystemTheme) || s.call(c), e.inputMode ? (e.context.mainElement !== e.context.inputElement && (null == (h = e.context.mainElement.parentElement) || h.removeChild(e.context.mainElement)), null == (u = e.context.inputElement) || null == (p = u.replaceWith) || p.call(u, e.context.originalElement), f(e, "inputElement", void 0)) : null == (v = (y = e.context.mainElement).replaceWith) || v.call(y, e.context.originalElement), f(e, "mainElement", e.context.originalElement), f(e, "isDestroyed", !0), e.onDestroy && e.onDestroy(e);
 			})(this), t) for (let [n, a] of e.memoizedElements) a === t && e.memoizedElements.delete(n);
-		}), Ne(this, "show", () => q(this)), Ne(this, "hide", () => $(this)), Ne(this, "set", (e, t) => ((e, t, n) => {
-			m(e, t);
+		}), We(this, "show", () => P(this)), We(this, "hide", () => Y(this)), We(this, "set", (e, t) => ((e, t, n) => {
+			p(e, t);
 			let a = Object.keys(t);
 			t.extensions && a.splice(a.indexOf("extensions"), 1);
-			let l = 1 === a.length && "selectedDates" === a[0] ? J(e) : void 0;
-			ot(e, t), e.context.isInit && at(e, n, l);
-		})(this, e, t)), Ne(this, "context", void 0), this.context = Le(Le({}, this.context), {}, { locale: {
+			let l = 1 === a.length && "selectedDates" === a[0] ? ee(e) : void 0;
+			ct(e, t), e.context.isInit && it(e, n, l);
+		})(this, e, t)), We(this, "context", void 0), this.context = Oe(Oe({}, this.context), {}, { locale: {
 			months: {
 				short: [],
 				long: []
@@ -5879,19 +5900,19 @@ var on = class e extends st {
 				short: [],
 				long: []
 			}
-		} }), g(this, "mainElement", "string" == typeof t ? null == (a = e.memoizedElements.get(t)) ? this.queryAndMemoize(t) : a : t);
-		let o = null == n ? void 0 : n.extensions;
-		this.extensions = null != o && o.length ? Object.freeze(Array.from(new Set(o))) : d, ((e) => {
+		} }), f(this, "mainElement", "string" == typeof t ? null == (a = e.memoizedElements.get(t)) ? this.queryAndMemoize(t) : a : t);
+		let l = null == n ? void 0 : n.extensions;
+		this.extensions = null != l && l.length ? Object.freeze(Array.from(new Set(l))) : u, ((e) => {
 			if (!e.extensions.length) return;
 			let t = {};
 			for (let n of e.extensions) {
 				let e = n, a = e.name;
-				if (!i.includes(a)) throw Error("Unknown calendar extension.");
+				if (!s.includes(a)) throw Error("Unknown calendar extension.");
 				if (t[a] && t[a] !== e) throw Error(`Conflicting calendar extension: ${a}.`);
 				Object.assign(t, { [a]: e });
 			}
-			s.set(e, t);
-		})(this), n && ot(this, n);
+			c.set(e, t);
+		})(this), n && ct(this, n);
 	}
 	queryAndMemoize(t) {
 		let n = document.querySelector(t);
@@ -5899,7 +5920,7 @@ var on = class e extends st {
 		return e.memoizedElements.set(t, n), n;
 	}
 };
-Ne(on, "memoizedElements", /* @__PURE__ */ new Map());
+We(dn, "memoizedElements", /* @__PURE__ */ new Map());
 //#endregion
 //#region js/src/datepicker.ts
 /**
@@ -6226,7 +6247,7 @@ var Datepicker = class extends BaseComponent {
 			}
 			this._mountPopup();
 		}
-		this._calendar = new on(this._popup, this._buildCalendarOptions());
+		this._calendar = new dn(this._popup, this._buildCalendarOptions());
 		this._calendar.init();
 		this._rangeDates = [...this._calendar.context.selectedDates];
 		if (this._isInput && this._element.value && (!this._element.readOnly || !this._rangeDates.length)) this._parseInputValue();
@@ -6387,7 +6408,6 @@ var Datepicker = class extends BaseComponent {
 		if (hadFocus) this._focusCalendarDate();
 	}
 	_syncPopupState(self) {
-		this._normalizeRangeDates(self);
 		const popup = self.context.mainElement;
 		if (!this._isInline) {
 			popup.dataset.vcInput = "";
@@ -6678,7 +6698,7 @@ var Datepicker = class extends BaseComponent {
 		const displayMonthsCount = this._getDisplayMonths();
 		const calendarOptions = {
 			...this._config.vcpOptions,
-			extensions: [vt],
+			extensions: [xt],
 			inputMode: false,
 			positionToInput: this._config.placement,
 			firstWeekday: this._config.firstWeekday,
@@ -6703,9 +6723,6 @@ var Datepicker = class extends BaseComponent {
 		if (this._config.dateMax) calendarOptions.dateMax = this._config.dateMax;
 		return calendarOptions;
 	}
-	_normalizeRangeDates(self) {
-		if (this._config.selectionMode === "multiple-ranged" && self.context.selectedDates.length && !self.context.selectedDates[0]) self.context.selectedDates.length = 0;
-	}
 	_cancelPendingRange() {
 		if (!this._pendingRange || !this._calendar) return;
 		this._pendingRange = false;
@@ -6716,7 +6733,6 @@ var Datepicker = class extends BaseComponent {
 		this._syncDisplay(this._rangeDates);
 	}
 	_handleDateClick(self, event) {
-		this._normalizeRangeDates(self);
 		const selectedDates = [...self.context.selectedDates];
 		if (this._config.selectionMode === "multiple-ranged") {
 			if (selectedDates.length === 1) {

@@ -122,7 +122,6 @@ declare class Datepicker extends BaseComponent {
     protected _handleCalendarNavigation(event: KeyboardEvent): boolean;
     protected _focusNavigationDate(date: Date, direction: number, target: HTMLElement): void;
     protected _buildCalendarOptions(): Options;
-    protected _normalizeRangeDates(self: Calendar): void;
     protected _cancelPendingRange(): void;
     protected _handleDateClick(self: Calendar, event: MouseEvent): void;
     protected _maybeHideAfterSelection(selectedDates: string[]): void;

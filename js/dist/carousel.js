@@ -422,15 +422,17 @@ var Carousel = class extends BaseComponent {
 	_scheduleAutoplay(index = this._activeIndex) {
 		const interval = this._itemInterval(index);
 		this._element.style.setProperty(PROPERTY_INTERVAL, `${interval}ms`);
-		this._interval = setTimeout(() => {
+		const timer = setTimeout(() => {
 			const upcoming = this._upcomingIndex();
 			this.nextWhenVisible();
+			if (this._interval !== timer) return;
 			if (upcoming === null) {
 				this.pause();
 				return;
 			}
 			this._scheduleAutoplay(upcoming);
 		}, interval);
+		this._interval = timer;
 	}
 	_upcomingIndex() {
 		return this._normalizeIndex(this._navIndex() + 1, this._getItems().length);

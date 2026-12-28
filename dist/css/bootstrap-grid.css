@@ -1914,40 +1914,40 @@
     gap: var(--bs-gap);
   }
   .g-col-1 {
-    grid-column: auto/span 1;
+    grid-column: auto / span 1;
   }
   .g-col-2 {
-    grid-column: auto/span 2;
+    grid-column: auto / span 2;
   }
   .g-col-3 {
-    grid-column: auto/span 3;
+    grid-column: auto / span 3;
   }
   .g-col-4 {
-    grid-column: auto/span 4;
+    grid-column: auto / span 4;
   }
   .g-col-5 {
-    grid-column: auto/span 5;
+    grid-column: auto / span 5;
   }
   .g-col-6 {
-    grid-column: auto/span 6;
+    grid-column: auto / span 6;
   }
   .g-col-7 {
-    grid-column: auto/span 7;
+    grid-column: auto / span 7;
   }
   .g-col-8 {
-    grid-column: auto/span 8;
+    grid-column: auto / span 8;
   }
   .g-col-9 {
-    grid-column: auto/span 9;
+    grid-column: auto / span 9;
   }
   .g-col-10 {
-    grid-column: auto/span 10;
+    grid-column: auto / span 10;
   }
   .g-col-11 {
-    grid-column: auto/span 11;
+    grid-column: auto / span 11;
   }
   .g-col-12 {
-    grid-column: auto/span 12;
+    grid-column: auto / span 12;
   }
   .g-start-1 {
     grid-column-start: 1;
@@ -1984,40 +1984,40 @@
   }
   @container (width >= 576px) {
     .sm\:g-col-1 {
-      grid-column: auto/span 1;
+      grid-column: auto / span 1;
     }
     .sm\:g-col-2 {
-      grid-column: auto/span 2;
+      grid-column: auto / span 2;
     }
     .sm\:g-col-3 {
-      grid-column: auto/span 3;
+      grid-column: auto / span 3;
     }
     .sm\:g-col-4 {
-      grid-column: auto/span 4;
+      grid-column: auto / span 4;
     }
     .sm\:g-col-5 {
-      grid-column: auto/span 5;
+      grid-column: auto / span 5;
     }
     .sm\:g-col-6 {
-      grid-column: auto/span 6;
+      grid-column: auto / span 6;
     }
     .sm\:g-col-7 {
-      grid-column: auto/span 7;
+      grid-column: auto / span 7;
     }
     .sm\:g-col-8 {
-      grid-column: auto/span 8;
+      grid-column: auto / span 8;
     }
     .sm\:g-col-9 {
-      grid-column: auto/span 9;
+      grid-column: auto / span 9;
     }
     .sm\:g-col-10 {
-      grid-column: auto/span 10;
+      grid-column: auto / span 10;
     }
     .sm\:g-col-11 {
-      grid-column: auto/span 11;
+      grid-column: auto / span 11;
     }
     .sm\:g-col-12 {
-      grid-column: auto/span 12;
+      grid-column: auto / span 12;
     }
     .sm\:g-start-1 {
       grid-column-start: 1;
@@ -2055,40 +2055,40 @@
   }
   @container (width >= 768px) {
     .md\:g-col-1 {
-      grid-column: auto/span 1;
+      grid-column: auto / span 1;
     }
     .md\:g-col-2 {
-      grid-column: auto/span 2;
+      grid-column: auto / span 2;
     }
     .md\:g-col-3 {
-      grid-column: auto/span 3;
+      grid-column: auto / span 3;
     }
     .md\:g-col-4 {
-      grid-column: auto/span 4;
+      grid-column: auto / span 4;
     }
     .md\:g-col-5 {
-      grid-column: auto/span 5;
+      grid-column: auto / span 5;
     }
     .md\:g-col-6 {
-      grid-column: auto/span 6;
+      grid-column: auto / span 6;
     }
     .md\:g-col-7 {
-      grid-column: auto/span 7;
+      grid-column: auto / span 7;
     }
     .md\:g-col-8 {
-      grid-column: auto/span 8;
+      grid-column: auto / span 8;
     }
     .md\:g-col-9 {
-      grid-column: auto/span 9;
+      grid-column: auto / span 9;
     }
     .md\:g-col-10 {
-      grid-column: auto/span 10;
+      grid-column: auto / span 10;
     }
     .md\:g-col-11 {
-      grid-column: auto/span 11;
+      grid-column: auto / span 11;
     }
     .md\:g-col-12 {
-      grid-column: auto/span 12;
+      grid-column: auto / span 12;
     }
     .md\:g-start-1 {
       grid-column-start: 1;
@@ -2126,40 +2126,40 @@
   }
   @container (width >= 1024px) {
     .lg\:g-col-1 {
-      grid-column: auto/span 1;
+      grid-column: auto / span 1;
     }
     .lg\:g-col-2 {
-      grid-column: auto/span 2;
+      grid-column: auto / span 2;
     }
     .lg\:g-col-3 {
-      grid-column: auto/span 3;
+      grid-column: auto / span 3;
     }
     .lg\:g-col-4 {
-      grid-column: auto/span 4;
+      grid-column: auto / span 4;
     }
     .lg\:g-col-5 {
-      grid-column: auto/span 5;
+      grid-column: auto / span 5;
     }
     .lg\:g-col-6 {
-      grid-column: auto/span 6;
+      grid-column: auto / span 6;
     }
     .lg\:g-col-7 {
-      grid-column: auto/span 7;
+      grid-column: auto / span 7;
     }
     .lg\:g-col-8 {
-      grid-column: auto/span 8;
+      grid-column: auto / span 8;
     }
     .lg\:g-col-9 {
-      grid-column: auto/span 9;
+      grid-column: auto / span 9;
     }
     .lg\:g-col-10 {
-      grid-column: auto/span 10;
+      grid-column: auto / span 10;
     }
     .lg\:g-col-11 {
-      grid-column: auto/span 11;
+      grid-column: auto / span 11;
     }
     .lg\:g-col-12 {
-      grid-column: auto/span 12;
+      grid-column: auto / span 12;
     }
     .lg\:g-start-1 {
       grid-column-start: 1;
@@ -2197,40 +2197,40 @@
   }
   @container (width >= 1280px) {
     .xl\:g-col-1 {
-      grid-column: auto/span 1;
+      grid-column: auto / span 1;
     }
     .xl\:g-col-2 {
-      grid-column: auto/span 2;
+      grid-column: auto / span 2;
     }
     .xl\:g-col-3 {
-      grid-column: auto/span 3;
+      grid-column: auto / span 3;
     }
     .xl\:g-col-4 {
-      grid-column: auto/span 4;
+      grid-column: auto / span 4;
     }
     .xl\:g-col-5 {
-      grid-column: auto/span 5;
+      grid-column: auto / span 5;
     }
     .xl\:g-col-6 {
-      grid-column: auto/span 6;
+      grid-column: auto / span 6;
     }
     .xl\:g-col-7 {
-      grid-column: auto/span 7;
+      grid-column: auto / span 7;
     }
     .xl\:g-col-8 {
-      grid-column: auto/span 8;
+      grid-column: auto / span 8;
     }
     .xl\:g-col-9 {
-      grid-column: auto/span 9;
+      grid-column: auto / span 9;
     }
     .xl\:g-col-10 {
-      grid-column: auto/span 10;
+      grid-column: auto / span 10;
     }
     .xl\:g-col-11 {
-      grid-column: auto/span 11;
+      grid-column: auto / span 11;
     }
     .xl\:g-col-12 {
-      grid-column: auto/span 12;
+      grid-column: auto / span 12;
     }
     .xl\:g-start-1 {
       grid-column-start: 1;
@@ -2268,40 +2268,40 @@
   }
   @container (width >= 1536px) {
     .\32 xl\:g-col-1 {
-      grid-column: auto/span 1;
+      grid-column: auto / span 1;
     }
     .\32 xl\:g-col-2 {
-      grid-column: auto/span 2;
+      grid-column: auto / span 2;
     }
     .\32 xl\:g-col-3 {
-      grid-column: auto/span 3;
+      grid-column: auto / span 3;
     }
     .\32 xl\:g-col-4 {
-      grid-column: auto/span 4;
+      grid-column: auto / span 4;
     }
     .\32 xl\:g-col-5 {
-      grid-column: auto/span 5;
+      grid-column: auto / span 5;
     }
     .\32 xl\:g-col-6 {
-      grid-column: auto/span 6;
+      grid-column: auto / span 6;
     }
     .\32 xl\:g-col-7 {
-      grid-column: auto/span 7;
+      grid-column: auto / span 7;
     }
     .\32 xl\:g-col-8 {
-      grid-column: auto/span 8;
+      grid-column: auto / span 8;
     }
     .\32 xl\:g-col-9 {
-      grid-column: auto/span 9;
+      grid-column: auto / span 9;
     }
     .\32 xl\:g-col-10 {
-      grid-column: auto/span 10;
+      grid-column: auto / span 10;
     }
     .\32 xl\:g-col-11 {
-      grid-column: auto/span 11;
+      grid-column: auto / span 11;
     }
     .\32 xl\:g-col-12 {
-      grid-column: auto/span 12;
+      grid-column: auto / span 12;
     }
     .\32 xl\:g-start-1 {
       grid-column-start: 1;

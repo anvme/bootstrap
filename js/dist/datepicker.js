@@ -495,7 +495,6 @@ var Datepicker = class extends BaseComponent {
 		if (hadFocus) this._focusCalendarDate();
 	}
 	_syncPopupState(self) {
-		this._normalizeRangeDates(self);
 		const popup = self.context.mainElement;
 		if (!this._isInline) {
 			popup.dataset.vcInput = "";
@@ -811,9 +810,6 @@ var Datepicker = class extends BaseComponent {
 		if (this._config.dateMax) calendarOptions.dateMax = this._config.dateMax;
 		return calendarOptions;
 	}
-	_normalizeRangeDates(self) {
-		if (this._config.selectionMode === "multiple-ranged" && self.context.selectedDates.length && !self.context.selectedDates[0]) self.context.selectedDates.length = 0;
-	}
 	_cancelPendingRange() {
 		if (!this._pendingRange || !this._calendar) return;
 		this._pendingRange = false;
@@ -824,7 +820,6 @@ var Datepicker = class extends BaseComponent {
 		this._syncDisplay(this._rangeDates);
 	}
 	_handleDateClick(self, event) {
-		this._normalizeRangeDates(self);
 		const selectedDates = [...self.context.selectedDates];
 		if (this._config.selectionMode === "multiple-ranged") {
 			if (selectedDates.length === 1) {

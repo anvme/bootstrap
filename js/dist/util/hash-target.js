@@ -4,6 +4,7 @@
 * Licensed under MIT (https://github.com/twbs/bootstrap/blob/main/LICENSE)
 */
 import EventHandler from "../dom/event-handler.js";
+import { callSafely } from "./index.js";
 //#region js/src/util/hash-target.ts
 /**
 * --------------------------------------------------------------------------
@@ -58,7 +59,7 @@ const enableHashTarget = (namespace, handler) => {
 	};
 	EventHandler.on(window, `load${namespace}`, onHash);
 	EventHandler.on(window, `hashchange${namespace}`, onHash);
-	if (document.readyState === "complete") onHash();
+	if (document.readyState === "complete") callSafely(onHash);
 };
 //#endregion
 export { ATTR_HASH, decodeFragment, enableHashTarget, getHashTarget };

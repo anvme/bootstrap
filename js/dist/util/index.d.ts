@@ -37,6 +37,7 @@ declare const reflow: (element: HTMLElement) => void;
 declare const onDOMContentLoaded: (callback: () => void) => void;
 declare const isRTL: () => boolean;
 declare const execute: <T = any>(possibleCallback: T | ((...functionArgs: any[]) => T), args?: any[], defaultValue?: T | ((...functionArgs: any[]) => T)) => T;
+declare const callSafely: (callback: () => void) => void;
 declare const executeAfterTransition: (callback: () => void, transitionElement: Element, waitForTransition?: boolean) => (() => void) | undefined;
 /**
  * Return the previous/next element of a list.
@@ -48,5 +49,5 @@ declare const executeAfterTransition: (callback: () => void, transitionElement: 
  * @returns The appropriate previous/next element from the list
  */
 declare const getNextActiveElement: <T>(list: T[], activeElement: T, shouldGetNext: boolean, isCycleAllowed: boolean) => T;
-export { execute, executeAfterTransition, findShadowRoot, getElement, getNextActiveElement, getTransitionDurationFromElement, getUID, isDisabled, isElement, isRTL, isVisible, noop, onDOMContentLoaded, parseSelector, reflow, setAriaAttribute, triggerTransitionEnd, toType };
+export { callSafely, execute, executeAfterTransition, findShadowRoot, getElement, getNextActiveElement, getTransitionDurationFromElement, getUID, isDisabled, isElement, isRTL, isVisible, noop, onDOMContentLoaded, parseSelector, reflow, setAriaAttribute, triggerTransitionEnd, toType };
 //# sourceMappingURL=index.d.ts.map

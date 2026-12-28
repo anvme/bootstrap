@@ -100,14 +100,13 @@ function bootstrapHandler(element, fn, handlerTypeEvent) {
 function bootstrapDelegationHandler(element, selector, fn, handlerTypeEvent) {
 	const isCustomMouseEvent = handlerTypeEvent in customEvents;
 	return function handler(event) {
-		const domElements = element.querySelectorAll(selector);
-		for (let { target } = event; target && target !== this; target = target.parentNode) for (const domElement of domElements) {
-			if (domElement !== target) continue;
-			const bootstrapEvent = hydrateObj(event, { delegateTarget: target });
-			if (isCustomMouseEvent && isMouseEventWithinTarget(bootstrapEvent)) return;
-			if (handler.oneOff) EventHandler.off(element, handlerTypeEvent, selector, fn);
-			return fn.apply(target, [bootstrapEvent]);
-		}
+		const origin = event.target;
+		const target = (origin.nodeType === Node.ELEMENT_NODE ? origin : origin.parentElement)?.closest(selector);
+		if (!target || target === element || !element.contains(target)) return;
+		const bootstrapEvent = hydrateObj(event, { delegateTarget: target });
+		if (isCustomMouseEvent && isMouseEventWithinTarget(bootstrapEvent)) return;
+		if (handler.oneOff) EventHandler.off(element, handlerTypeEvent, selector, fn);
+		return fn.apply(target, [bootstrapEvent]);
 	};
 }
 function findHandler(events, callable, handlerTypeEvent, delegationSelector = null) {

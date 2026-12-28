@@ -113,6 +113,13 @@ const isRTL = () => document.documentElement.dir === "rtl";
 const execute = (possibleCallback, args = [], defaultValue = possibleCallback) => {
 	return typeof possibleCallback === "function" ? possibleCallback.call(...args) : defaultValue;
 };
+const callSafely = (callback) => {
+	try {
+		callback();
+	} catch (error) {
+		reportError(error);
+	}
+};
 const executeAfterTransition = (callback, transitionElement, waitForTransition = true) => {
 	if (!waitForTransition) {
 		execute(callback);
@@ -150,6 +157,6 @@ const getNextActiveElement = (list, activeElement, shouldGetNext, isCycleAllowed
 	return list[Math.max(0, Math.min(index, listLength - 1))];
 };
 //#endregion
-export { execute, executeAfterTransition, findShadowRoot, getElement, getNextActiveElement, getTransitionDurationFromElement, getUID, isDisabled, isElement, isRTL, isVisible, noop, onDOMContentLoaded, parseSelector, reflow, setAriaAttribute, toType, triggerTransitionEnd };
+export { callSafely, execute, executeAfterTransition, findShadowRoot, getElement, getNextActiveElement, getTransitionDurationFromElement, getUID, isDisabled, isElement, isRTL, isVisible, noop, onDOMContentLoaded, parseSelector, reflow, setAriaAttribute, toType, triggerTransitionEnd };
 
 //# sourceMappingURL=index.js.map
