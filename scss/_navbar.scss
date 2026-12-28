@@ -109,8 +109,8 @@ $navbar-nav-tokens: defaults(
       @extend %container-flex-properties;
     }
 
-    @each $breakpoint, $container-max-width in $container-max-widths {
-      > .#{breakpoint-prefix($breakpoint, $container-max-widths)}container {
+    @include loop-breakpoints-up() using ($breakpoint, $prefix) {
+      > .#{$prefix}container {
         @extend %container-flex-properties;
       }
     }
