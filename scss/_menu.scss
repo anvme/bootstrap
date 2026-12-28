@@ -1,6 +1,7 @@
 @use "sass:map";
 @use "config" as *;
 @use "functions" as *;
+@use "layout/breakpoints" as *;
 @use "mixins/border-radius" as *;
 @use "mixins/box-shadow" as *;
 @use "mixins/forced-colors" as *;
@@ -361,7 +362,7 @@ $menu-tokens: defaults(
 
   @include stacked-menu(".menu[data-bs-menu-stacked]");
 
-  @media (width < #{map.get($breakpoints, sm)}) {
+  @include media-breakpoint-down(sm, map.merge((sm: 576px), $breakpoints)) {
     // Keep the menu in the drawer body's scroll area.
     :where(.drawer-body) .menu:has(> .submenu) {
       position: static !important; // stylelint-disable-line declaration-no-important -- Override the inline position.

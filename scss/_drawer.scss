@@ -1,3 +1,4 @@
+@use "sass:map";
 @use "functions" as *;
 @use "config" as *;
 @use "layout/breakpoints" as *;
@@ -281,7 +282,7 @@ $drawer-backdrop-tokens: defaults(
     border-end-start-radius: 0;
     border-end-end-radius: 0;
 
-    @include media-breakpoint-up(lg) {
+    @include media-breakpoint-up(lg, map.merge((lg: 1024px), $breakpoints)) {
       max-width: var(--drawer-sheet-width, 760px);
     }
   }
