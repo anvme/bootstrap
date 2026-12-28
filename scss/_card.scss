@@ -239,6 +239,20 @@ $card-tokens: defaults(
       min-width: 0;
     }
 
+    // Keep at least half of the row for the body next to an image, so that a large
+    // image shrinks instead of the text. Crop the image instead of distorting it.
+    > .card-img-start + .card-body,
+    > .card-body:has(+ .card-img-end) {
+      flex-basis: 0;
+      min-width: 50%;
+    }
+
+    > :is(.card-img-start, .card-img-end) {
+      min-width: 0;
+      height: auto;
+      object-fit: cover;
+    }
+
     > :is(.card-img-start, .card-img-end, .card-body, .list-group) {
       + :is(.card-body, .card-img-end, .list-group) {
         border-block-start: 0;
