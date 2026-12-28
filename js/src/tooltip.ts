@@ -651,6 +651,13 @@ class Tooltip extends BaseComponent {
         EventHandler.on(this._element, this.constructor.eventName(EVENT_CLICK), this._config.selector as string, event => {
           const context = this._initializeOnDelegatedTarget(event)
           context._activeTrigger[TRIGGER_CLICK] = !(context._isShown() && context._activeTrigger[TRIGGER_CLICK])
+
+          // The element keeps focus after a click, so a closing click must also
+          // end the focus trigger. Otherwise it keeps the tip open.
+          if (!context._activeTrigger[TRIGGER_CLICK]) {
+            context._activeTrigger[TRIGGER_FOCUS] = false
+          }
+
           context.toggle()
         })
       } else if (trigger !== TRIGGER_MANUAL) {
